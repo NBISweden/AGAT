@@ -6,11 +6,13 @@ The script takes a gtf/gff file as input.
 The script allows to extract choosen attributes of all or specific feature types.
 The 9th column of a gff/gtf file contains a list of attributes.
 An attribute (gff3) looks like that tag=value
+If no attribute is specified, the features selected with -p are written as GFF/GTF with all their attributes kept unchanged.
 
 ## SYNOPSIS
 
 ```
 agat_sp_extract_attributes.pl -gff file.gff  -att locus_tag,product,name -p level2,cds,exon [ -o outfile ]
+agat_sp_extract_attributes.pl --gff file.gff -p ncRNA_gene [ -o outfile.gff ]
 agat_sp_extract_attributes.pl --help
 ```
 
@@ -31,7 +33,8 @@ agat_sp_extract_attributes.pl --help
 
 - **--attribute**, **--att**, **-a**
 
-    attribute tag. The value of the attribute tag specified will be extracted from the feature type specified by the option -p. List of attributes must be coma separated.
+    Attribute tag. If not provided, the features selected by -p are written as GFF with all their attributes kept unchanged.
+    The value of the attribute tag specified will be extracted from the feature type specified by the option -p. List of attributes must be coma separated.
 
 - **--merge** or **-m**
 
