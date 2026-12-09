@@ -33,4 +33,22 @@ my $script = $script_prefix . catfile($bin_dir, "agat_sp_manage_IDs.pl");
     check_diff($outtmp, $result, 'output agat_sp_manage_IDs.pl');
 }
 
+{
+    my $dir = setup_tempdir();
+    my $outtmp = catfile($dir,'issue597.gff');
+    check_quiet_run(
+        "$script --gff " . catfile($input_folder,'issue597.gff') .
+        " -p level2 -p level3 -o $outtmp"
+    );
+
+    open my $fh, '<', $outtmp or die "Cannot read $outtmp: $!";
+    my $output = do { local $/; <$fh> };
+    close $fh;
+
+    my @cds = grep { /\tCDS\t/ } split /\n/, $output;
+    is(scalar @cds, 4, 'issue 597: all CDS records are preserved');
+    like($output, qr/ID=cds-\d+;Parent=mrna-1/, 'issue 597: first CDS stays under mrna-1');
+    like($output, qr/ID=cds-\d+;Parent=mrna-4/, 'issue 597: colliding original mRNA gets mrna-4');
+}
+
 done_testing();

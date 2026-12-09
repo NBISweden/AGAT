@@ -100,6 +100,10 @@ my %keepTrack;
 my %tag_hash;
 my @tagLetter_list;
 my @l3_out_priority = ("tss", "exon", "cds", "tts");
+my %temporary_level1_renames;
+my %temporary_level2_renames;
+my %temporary_level3_renames;
+my $temporary_rename_counter = 0;
 ######################
 ### Parse GFF input #
 my ($hash_omniscient) = slurp_gff3_file_JD({ input => $opt_gff });
@@ -124,7 +128,11 @@ foreach my $seqid ( sort { ncmp ($a, $b) } keys %{$hash_sortBySeq}){ # loop over
       if(exists ($ptagList{$tag_l1}) or  exists ($ptagList{'level1'}) ){
         manage_attributes('level1', $feature_l1);
         $l1_ID_modified=$feature_l1->_tag_value('ID');
-        $hash_omniscient->{'level1'}{$tag_l1}{lc($l1_ID_modified)} = delete $hash_omniscient->{'level1'}{$tag_l1}{$id_l1};
+        if (lc($l1_ID_modified) ne $id_l1) {
+          my $temporary_ID = get_temporary_id('level1', $tag_l1);
+          $hash_omniscient->{'level1'}{$tag_l1}{$temporary_ID} = delete $hash_omniscient->{'level1'}{$tag_l1}{$id_l1};
+          $temporary_level1_renames{$tag_l1}{$temporary_ID} = lc($l1_ID_modified);
+        }
       }
 
       #################
@@ -175,12 +183,21 @@ foreach my $seqid ( sort { ncmp ($a, $b) } keys %{$hash_sortBySeq}){ # loop over
           }
         }
         if($l1_ID_modified){
-          $hash_omniscient->{'level2'}{$tag_l2}{lc($l1_ID_modified)} = delete $hash_omniscient->{'level2'}{$tag_l2}{$id_l1};
+          my $target_ID = lc($l1_ID_modified);
+          if ($target_ID ne $id_l1) {
+            my $temporary_ID = get_temporary_id('level2', $tag_l2);
+            $hash_omniscient->{'level2'}{$tag_l2}{$temporary_ID} = delete $hash_omniscient->{'level2'}{$tag_l2}{$id_l1};
+            $temporary_level2_renames{$tag_l2}{$temporary_ID} = $target_ID;
+          }
         }
       }
     }
   }
 }
+
+consolidate_temporary_renames('level1');
+consolidate_temporary_renames('level2');
+consolidate_temporary_renames('level3');
 
 # Print results
 print_omniscient( {omniscient => $hash_omniscient, output => $gffout} );
@@ -232,7 +249,91 @@ sub deal_with_level3{
   }
 
   if($l2_ID_modified){
-    $hash_omniscient->{'level3'}{$tag_l3}{lc($l2_ID_modified)} = delete $hash_omniscient->{'level3'}{$tag_l3}{$level2_ID};
+    my $target_ID = lc($l2_ID_modified);
+    if ($target_ID ne $level2_ID) {
+      my $temporary_ID = get_temporary_id('level3', $tag_l3);
+      $hash_omniscient->{'level3'}{$tag_l3}{$temporary_ID} = delete $hash_omniscient->{'level3'}{$tag_l3}{$level2_ID};
+      $temporary_level3_renames{$tag_l3}{$temporary_ID} = $target_ID;
+    }
+  }
+}
+
+sub get_temporary_id {
+  my ($level, $tag) = @_;
+
+  while (1) {
+    my $temporary_ID = "__agat_sp_manage_ids_" . $level . "_" . ++$temporary_rename_counter;
+    if ($level eq 'level1') {
+      return $temporary_ID unless exists $hash_omniscient->{'level1'}{$tag}{$temporary_ID};
+    }
+    elsif ($level eq 'level2') {
+      return $temporary_ID unless exists $hash_omniscient->{'level2'}{$tag}{$temporary_ID};
+    }
+    else {
+      return $temporary_ID unless exists $hash_omniscient->{'level3'}{$tag}{$temporary_ID};
+    }
+  }
+}
+
+sub consolidate_temporary_renames {
+  my ($level) = @_;
+  my $renames;
+
+  if ($level eq 'level1') {
+    $renames = \%temporary_level1_renames;
+  }
+  elsif ($level eq 'level2') {
+    $renames = \%temporary_level2_renames;
+  }
+  else {
+    $renames = \%temporary_level3_renames;
+  }
+
+  foreach my $tag (keys %{$renames}) {
+    foreach my $temporary_ID (keys %{$renames->{$tag}}) {
+      my $target_ID = $renames->{$tag}{$temporary_ID};
+      my $source;
+
+      if ($level eq 'level1') {
+        $source = $hash_omniscient->{'level1'}{$tag}{$temporary_ID};
+      }
+      elsif ($level eq 'level2') {
+        $source = $hash_omniscient->{'level2'}{$tag}{$temporary_ID};
+      }
+      else {
+        $source = $hash_omniscient->{'level3'}{$tag}{$temporary_ID};
+      }
+
+      next unless defined $source;
+
+      my $target;
+      if ($level eq 'level1') {
+        $target = \$hash_omniscient->{'level1'}{$tag}{$target_ID};
+      }
+      elsif ($level eq 'level2') {
+        $target = \$hash_omniscient->{'level2'}{$tag}{$target_ID};
+      }
+      else {
+        $target = \$hash_omniscient->{'level3'}{$tag}{$target_ID};
+      }
+
+      if (defined ${$target}) {
+        push @{${$target}}, @{$source};
+      }
+      else {
+        ${$target} = $source;
+      }
+
+      if ($level eq 'level1') {
+        delete $hash_omniscient->{'level1'}{$tag}{$temporary_ID};
+      }
+      elsif ($level eq 'level2') {
+        delete $hash_omniscient->{'level2'}{$tag}{$temporary_ID};
+      }
+      else {
+        delete $hash_omniscient->{'level3'}{$tag}{$temporary_ID};
+      }
+    }
   }
 }
 
