@@ -1,0 +1,13 @@
+##gff-version 3
+chr1	demo	gene	100	200	.	+	.	ID=g1
+chr1	demo	mRNA	100	200	.	+	.	ID=random-mrna-A;Parent=g1
+chr1	demo	CDS	100	200	.	+	0	ID=cA;Parent=random-mrna-A
+chr1	demo	gene	300	400	.	+	.	ID=g2
+chr1	demo	mRNA	300	400	.	+	.	ID=mrna-1;Parent=g2
+chr1	demo	CDS	300	400	.	+	0	ID=cB;Parent=mrna-1
+chr1	demo	gene	500	600	.	+	.	ID=g3
+chr1	demo	mRNA	500	600	.	+	.	ID=mrna-2;Parent=g3
+chr1	demo	CDS	500	600	.	+	0	ID=cC;Parent=mrna-2
+chr1	demo	gene	700	800	.	+	.	ID=g4
+chr1	demo	mRNA	700	800	.	+	.	ID=mrna-3;Parent=g4
+chr1	demo	CDS	700	800	.	+	0	ID=cD;Parent=mrna-3
