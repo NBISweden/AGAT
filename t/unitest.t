@@ -4,6 +4,7 @@ use strict;
 use warnings;
 use Test::More;
 use Bio::Tools::GFF;
+use Bio::SeqFeature::Generic;
 use AGAT::AGAT;
 use AGAT::OmniscientTool;
 use FindBin qw($Bin);
@@ -94,5 +95,42 @@ ok( check_features_overlap($feature1, $feature2), "check_features_overlap");
 # run is_single_exon_gene
 $feature1 = $hash_omniscient->{"level1"}{"gene"}{"gene:os01g0100650"};
 ok( is_single_exon_gene($hash_omniscient, $feature1), "is_single_exon_gene");
+
+# run check_level1_positions
+{
+    my $parent = Bio::SeqFeature::Generic->new(
+        -seq_id => 'chr1', -primary_tag => 'gene', -start => 10, -end => 100,
+        -tag => { ID => 'parent' },
+    );
+    my $other_child = Bio::SeqFeature::Generic->new(
+        -seq_id => 'chr2', -primary_tag => 'mRNA', -start => 1, -end => 200,
+        -tag => { ID => 'other', Parent => 'parent' },
+    );
+    my $same_child = Bio::SeqFeature::Generic->new(
+        -seq_id => 'chr1', -primary_tag => 'transcript', -start => 20, -end => 80,
+        -tag => { ID => 'same', Parent => 'parent' },
+    );
+    my $omni = { level2 => { mrna => { parent => [$other_child] } } };
+    my $warnings = '';
+    {
+        local $SIG{__WARN__} = sub { $warnings .= shift };
+        ok(!check_level1_positions({ omniscient => $omni, feature => $parent }),
+           'parent with only mismatched children is not modified');
+    }
+    is_deeply([$parent->start, $parent->end], [10, 100], 'parent coordinates remain unchanged');
+    like($warnings, qr/Level2 feature 'other'.*'chr2'.*parent 'parent'.*'chr1'/,
+         'warning identifies the child and parent sequences');
+    unlike($warnings, qr/uninitialized/, 'mismatched children do not cause uninitialized warnings');
+
+    $omni->{level2}{transcript}{parent} = [$same_child];
+    $warnings = '';
+    {
+        local $SIG{__WARN__} = sub { $warnings .= shift };
+        ok(check_level1_positions({ omniscient => $omni, feature => $parent }),
+           'matching children can still update the parent');
+    }
+    is_deeply([$parent->start, $parent->end], [20, 80], 'only matching children determine coordinates');
+    unlike($warnings, qr/uninitialized/, 'mixed child sequences do not cause uninitialized warnings');
+}
 
 done_testing();

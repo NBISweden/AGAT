@@ -2441,14 +2441,19 @@ sub check_level1_positions {
 
 	foreach my $tag_level2 (keys %{$hash_omniscient->{'level2'}}){ # primary_tag_key_level2 = mrna or mirna or ncrna or trna etc...
     	if ( exists_keys ($hash_omniscient, ('level2', $tag_level2, $id_l1) ) ){
-    		$check_existence_feature_l2=1;
 
 	    	my $extrem_start_A=undef;
 		  	my $extrem_end_A=0;
 	   		foreach my $feature ( @{$hash_omniscient->{'level2'}{$tag_level2}{$id_l1}}) {
+				$check_existence_feature_l2=1;
+				my $child_id = $feature->has_tag('ID') ? $feature->_tag_value('ID') : '(no ID)';
 				if( $feature->seq_id eq $feature_l1->seq_id ){
 					my $start=$feature->start();
 					my $end=$feature->end();
+					if (!defined($start) || !defined($end)){
+						warn "check_level1_positions: Level2 feature '$child_id' has missing coordinates; cannot use it to check parent '$id_l1' coordinates.\n";
+						next;
+					}
 					if (!defined($extrem_start_A) || $start < $extrem_start_A){
 						$extrem_start_A=$start;
 					}
@@ -2456,8 +2461,12 @@ sub check_level1_positions {
 						$extrem_end_A=$end;
 					}
 				}
+				else{
+					warn "check_level1_positions: Level2 feature '$child_id' is on sequence '".$feature->seq_id."', but parent '$id_l1' is on '".$feature_l1->seq_id."'; skipping it.\n";
+				}
 	      	}
 
+			next if !defined($extrem_start_A);
 	    	if (!defined($extrem_start) || $extrem_start_A < $extrem_start){
 	    		$extrem_start=$extrem_start_A;
 	    	}
@@ -2469,7 +2478,7 @@ sub check_level1_positions {
     if(! $check_existence_feature_l2){
     	dual_print({ 'string' => "check_level1_positions: NO level2 feature to check positions of the level1 feature !".$feature_l1->gff_string()."\n" });
     }
-    else{
+    elsif (defined($extrem_start)){
 	    # modify START if needed
 	    if($feature_l1->start != $extrem_start){
 	    	$feature_l1->start($extrem_start);
