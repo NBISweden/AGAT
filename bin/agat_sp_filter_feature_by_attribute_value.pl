@@ -217,9 +217,9 @@ foreach my $seqid (sort { (($a =~ /(\d+)$/)[0] || 0) <=> (($b =~ /(\d+)$/)[0] ||
 	              foreach my $feature_l3 ( @list_fl3 ) {
 
 	                $removeit = check_feature($feature_l3, 'level3');
-                  if($removeit ==  1){
+                  if($removeit && $removeit == 1){
                     push ( @{$list_l3_to_remove{'discarded'}}, [$feature_l3, $tag_l1, $id_l1, $tag_l2, $id_l2, $fhout_discarded]); 
-                  } elsif ( $removeit == 2 and $opt_na_aside ){
+                  } elsif ( $removeit && $removeit == 2 and $opt_na_aside ){
                     push ( @{$list_l3_to_remove{'na'}}, [$feature_l3, $tag_l1, $id_l1, $tag_l2, $id_l2, $fhout_semidDiscarded]);
 	                }
 	              }

@@ -107,7 +107,7 @@ In the case there is no start codon and:
         - If there is no stop codon, the phase of the first CDS piece is set to 0 (because sequence can be translated without premature stop codon).
         - If there is/are still stop codon(s) we keep original phase and throw a warning. In this last case it means we never succeded to make a translation without premature stop codon in all the 3 possible phases.
 Then in case of CDS made of multiple CDS pieces (i.e. discontinuous feature), the rest of the CDS pieces will be checked accordingly to the first CDS piece.
-
+If a CDS sequence cannot be retrieved from the FASTA file, a warning is emitted and all CDS phases for that transcript are left unchanged.
 What is a phase?  
 
 For features of type "CDS", the phase indicates where the next codon begins
