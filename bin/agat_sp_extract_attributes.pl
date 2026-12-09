@@ -50,10 +50,9 @@ if ($opt_help) {
                  -message => "$header\n" } );
 }
 
-if ( ! $gff or ! $attributes ){
+if ( ! $gff ){
     pod2usage( {
-           -message => "$header\nAt least 2 parameter is mandatory:\nInput reference gff file (--gff)\n".
-           "Attribute tag to investigate --att \n\n",
+           -message => "$header\nAt least 1 parameter is mandatory:\nInput reference gff file (--gff)\n\n",
            -verbose => 0,
            -exitval => 2 } );
 }
@@ -70,7 +69,7 @@ if ($outfile) {
     ($outfile_pref,$path,$ext) = fileparse($outfile,qr/\.[^.]*/);
 }
 
-if($one_tsv){
+if($one_tsv and $attributes){
 	$outInOne = prepare_fileout($outfile);
 }
 
@@ -115,6 +114,7 @@ if ($attributes){
 ######################
 ### Parse GFF input #
 my ($hash_omniscient) = slurp_gff3_file_JD({ input => $gff });
+my $gffout = (! @attListOk) ? prepare_gffout($outfile) : undef;
 
 foreach my $tag_l1 (sort keys %{$hash_omniscient->{'level1'}}){
   foreach my $id_l1 (sort keys %{$hash_omniscient->{'level1'}{$tag_l1}}){
@@ -149,9 +149,6 @@ foreach my $tag_l1 (sort keys %{$hash_omniscient->{'level1'}}){
     }
   }
 }
-#print "We added $nbNameAdded Name attributes\n";
-
-
 
 # --- final messages ---
 end_script();
@@ -172,6 +169,17 @@ sub  manage_attributes{
   my  ($feature, $level, $ptagList, $attListOk)=@_;
 
   my $primary_tag=$feature->primary_tag;
+
+  if (! @$attListOk){
+    my $match = 0;
+    foreach my $ptag (@$ptagList){
+      $match = 1 if ($ptag eq "all" or lc($ptag) eq $level or lc($ptag) eq lc($primary_tag));
+    }
+    if ($match){
+      $gffout->write_feature($feature);
+    }
+    return;
+  }
 
   # check primary tag (feature type) to handle
   foreach my $ptag (@$ptagList){
@@ -262,6 +270,7 @@ An attribute (gff3) looks like that tag=value
 =head1 SYNOPSIS
 
     agat_sp_extract_attributes.pl --gff file.gff  --att locus_tag,product,name -p level2,cds,exon [ -o outfile ]
+    agat_sp_extract_attributes.pl --gff file.gff -p ncRNA_gene [ -o outfile.gff ]
     agat_sp_extract_attributes.pl --help
 
 =head1 OPTIONS
@@ -282,7 +291,9 @@ You can specify directly all the feature of a particular level:
 By default all feature are taking in account. fill the option by the value "all" will have the same behaviour.
 
 =item B<--attribute>, B<--att>, B<-a> <string>
-attribute tag. The value of the attribute tag specified will be extracted from the feature type specified by the option -p. List of attributes must be coma separated.
+
+Attribute tag. If not provided, the features selected by -p are written as GFF with all their attributes kept unchanged.
+The value of the attribute tag specified will be extracted from the feature type specified by the option -p. List of attributes must be coma separated.
 
 =item B<--merge> or B<-m>
 

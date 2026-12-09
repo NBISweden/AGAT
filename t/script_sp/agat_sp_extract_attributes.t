@@ -34,4 +34,20 @@ my $script = $script_prefix . catfile($bin_dir, "agat_sp_extract_attributes.pl")
     check_diff($outtmpres, $result, 'output agat_sp_extract_attributes.pl');
 }
 
+# No attribute given: selected features are written as GFF with all attributes kept
+{
+    my $dir = setup_tempdir();
+    my $outtmp = catfile($dir,'tmp_mrna.gff');
+    check_quiet_run(
+        "$script --gff " . catfile($input_folder,'1.gff') .
+        " -p mrna -o $outtmp"
+    );
+    open(my $fh, '<', $outtmp) or die "Cannot open $outtmp: $!";
+    my @lines = grep { !/^#/ } <$fh>;
+    close $fh;
+    ok(scalar(@lines) > 0, 'features written when no attribute given');
+    is(scalar(grep { (split /\t/)[2] ne 'mRNA' } @lines), 0, 'only requested feature type written');
+    is(scalar(grep { (split /\t/)[8] !~ /Parent=.*biotype=/ } @lines), 0, 'all attributes kept');
+}
+
 done_testing();
