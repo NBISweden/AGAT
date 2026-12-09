@@ -1473,7 +1473,8 @@ sub fil_cds_frame {
 						@cds_list=sort {$b->start <=> $a->start}  @{$hash_omniscient->{'level3'}{'cds'}{$level2_ID}};
 					}
 
-					my $phase = _get_cds_start_phase( $db, $hash_omniscient->{'level3'}{'cds'}{$level2_ID} );
+					my ($phase, $sequence_unavailable) = _get_cds_start_phase( $db, $hash_omniscient->{'level3'}{'cds'}{$level2_ID} );
+					next if $sequence_unavailable;
 
 					# Particular case If no phase found and a phase does not exist in the CDS feature we set it to 0 to start
 					if ( ! defined( $phase ) and  $cds_list[0]->phase eq "." ) {
@@ -1504,7 +1505,7 @@ sub fil_cds_frame {
 
 # @Purpose: get the proper phase of the start of a CDS by looking at the ORF of the different frames
 # @input: 1 =>  $db of the fasta genome, list of CDS features, codon table
-# @output 1 => integer (0,1,2) or undef
+# @output 1 => integer (0,1,2) or undef; 2 => true if a CDS sequence is unavailable
 sub _get_cds_start_phase {
   my ($db, $cds_list, $codonTableId) = @_;
 
@@ -1513,7 +1514,16 @@ sub _get_cds_start_phase {
   my $cds_dna_seq = undef;
   my @cds_list_sorted=sort {$a->start <=> $b->start}  @{$cds_list};
   foreach my $cds_feature ( @cds_list_sorted) {
-    $cds_dna_seq .= $db->seq( $cds_feature->seq_id, $cds_feature->start, $cds_feature->end );
+    my $seq_id = $cds_feature->seq_id;
+    my $start = $cds_feature->start;
+    my $end = $cds_feature->end;
+    my $sequence = $db->seq( $seq_id, $start, $end );
+    if (! defined $sequence) {
+      warn "WARNING: Cannot retrieve FASTA sequence '$seq_id' for CDS at $start-$end. ".
+        "Check the sequence ID and coordinates; CDS phases will be left unchanged.\n";
+      return (undef, 1);
+    }
+    $cds_dna_seq .= $sequence;
   }
   my $cds_obj = Bio::Seq->new(-seq => $cds_dna_seq, -alphabet => 'dna' );
   #Reverse the object depending on strand
