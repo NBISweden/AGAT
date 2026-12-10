@@ -64,4 +64,34 @@ my $script = $script_prefix . catfile($bin_dir, "agat_convert_sp_gff2gtf.pl");
     check_diff($outtmp, $result, 'gff2gtf issue245');
 }
 
+{
+    my $dir = setup_tempdir();
+    my $output = catfile($dir, 'topfeatures.gtf');
+    my $input = catfile($input_folder, 'topfeatures_only_seq.gff');
+    my $exit = check_quiet_run("$script --gff $input --gtf_version relax -o $output");
+    is($exit, 0, 'relaxed GTF conversion succeeds with top-feature-only sequences');
+    open my $fh, '<', $output or die "Cannot open $output: $!";
+    my @features = grep { !/^#/ && /\S/ } <$fh>;
+    close $fh;
+    my @seq_types = map { my @fields = split /\t/; "$fields[0]:$fields[2]" } @features;
+    is_deeply(\@seq_types, [
+        'chr1:region', 'chr1:biological_region', 'chr1:gene', 'chr1:mRNA', 'chr1:exon',
+        'chr2:biological_region', 'chr2:biological_region', 'chr3:region',
+    ], 'relaxed GTF retains top features on all sequences');
+}
+
+{
+    my $dir = setup_tempdir();
+    my $output = catfile($dir, 'topfeatures-strict.gtf');
+    my $input = catfile($input_folder, 'topfeatures_only_seq.gff');
+    my $exit = check_quiet_run("$script --gff $input --gtf_version 3 -o $output");
+    is($exit, 0, 'strict GTF conversion succeeds with top-feature-only sequences');
+    open my $fh, '<', $output or die "Cannot open $output: $!";
+    my @features = grep { !/^#/ && /\S/ } <$fh>;
+    close $fh;
+    my @seq_types = map { my @fields = split /\t/; "$fields[0]:$fields[2]" } @features;
+    is_deeply(\@seq_types, [qw(chr1:gene chr1:transcript chr1:exon)],
+        'strict GTF continues to filter unsupported top features');
+}
+
 done_testing();

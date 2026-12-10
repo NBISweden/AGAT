@@ -133,4 +133,36 @@ ok( is_single_exon_gene($hash_omniscient, $feature1), "is_single_exon_gene");
     unlike($warnings, qr/uninitialized/, 'mixed child sequences do not cause uninitialized warnings');
 }
 
+{
+    package Local::FeatureWriter;
+    sub write_feature {
+        my ($self, @features) = @_;
+        push @{$self->{features}}, map { $_->seq_id . ':' . $_->_tag_value('ID') } @features;
+    }
+}
+
+{
+    my ($omni) = slurp_gff3_file_JD({
+        input => catfile($Bin, 'script_sp', 'in', 'topfeatures_only_seq.gff'),
+    });
+    no warnings 'redefine';
+    local *AGAT::OmniscientO::write_fasta = sub { push @{$_[0]->{features}}, 'FASTA' };
+
+    my $filtered = bless { _first => 0, features => [] }, 'Local::FeatureWriter';
+    print_omniscient_from_level1_id_list({
+        omniscient => $omni, output => $filtered,
+        level_id_list => ['shared', 'isolated1'],
+    });
+    is_deeply($filtered->{features}, ['chr1:shared', 'chr2:isolated1', 'FASTA'],
+        'filtered output includes selected top-only sequences and respects the ID filter');
+
+    my $match = bless { _first => 0, features => [] }, 'Local::FeatureWriter';
+    print_omniscient_as_match({ omniscient => $omni, output => $match });
+    my @top = grep { /:(?:region1|shared|isolated1|isolated2|region3)$/ } @{$match->{features}};
+    is_deeply(\@top, [
+        'chr1:region1', 'chr1:shared', 'chr2:isolated1', 'chr2:isolated2', 'chr3:region3',
+    ], 'match output includes top features from every sequence once');
+    is($match->{features}[-1], 'FASTA', 'match output flushes features before FASTA');
+}
+
 done_testing();

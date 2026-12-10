@@ -1,0 +1,9 @@
+##gff-version 3
+chr1	.	region	1	1000	.	.	.	ID=region1
+chr1	.	gene	100	200	.	+	.	ID=gene1
+chr1	.	mRNA	100	200	.	+	.	ID=transcript1;Parent=gene1
+chr1	.	exon	100	200	.	+	.	ID=exon1;Parent=transcript1
+chr1	.	biological_region	300	350	.	.	.	ID=shared
+chr2	.	biological_region	10	20	.	.	.	ID=isolated1
+chr2	.	biological_region	30	40	.	.	.	ID=isolated2
+chr3	.	region	1	500	.	.	.	ID=region3
