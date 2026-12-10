@@ -1,0 +1,15 @@
+##gff-version 3
+chr1	.	biological_region	1	10	1	+	.	Name=top
+chr1	.	biological_region	1	10	1	+	.	Name=top
+chr1	.	biological_region	1	10	2	+	.	Name=top
+chr1	.	biological_region	1	10	1	-	.	Name=top
+chr1	.	biological_region	1	10	1	+	.	Name=other
+chr1	.	repeat_region	20	30	.	.	.	Name=repeat
+chr1	.	repeat_region	20	30	.	.	.	Name=repeat
+chr1	.	gene	100	200	.	+	.	ID=gene1
+chr1	.	mRNA	100	200	.	+	.	Parent=gene1;transcript_id=tx1
+chr1	.	mRNA	100	200	.	+	.	Parent=gene1;transcript_id=tx1
+chr1	.	exon	100	200	.	+	.	Parent=tx1;Name=exon
+chr1	.	exon	100	200	.	+	.	Parent=tx1;Name=exon
+chr2	.	biological_region	1	10	1	+	.	Name=top
+chr1	.	biological_region	1	10	1	+	.	Name=top

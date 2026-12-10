@@ -133,4 +133,95 @@ ok( is_single_exon_gene($hash_omniscient, $feature1), "is_single_exon_gene");
     unlike($warnings, qr/uninitialized/, 'mixed child sequences do not cause uninitialized warnings');
 }
 
+{
+    package Local::FeatureWriter;
+    sub write_feature {
+        my ($self, @features) = @_;
+        push @{$self->{features}}, map { $_->seq_id . ':' . $_->_tag_value('ID') } @features;
+    }
+}
+
+{
+    my ($omni) = slurp_gff3_file_JD({
+        input => catfile($Bin, 'script_sp', 'in', 'topfeatures_only_seq.gff'),
+    });
+    no warnings 'redefine';
+    local *AGAT::OmniscientO::write_fasta = sub { push @{$_[0]->{features}}, 'FASTA' };
+
+    my $filtered = bless { _first => 0, features => [] }, 'Local::FeatureWriter';
+    print_omniscient_from_level1_id_list({
+        omniscient => $omni, output => $filtered,
+        level_id_list => ['shared', 'isolated1'],
+    });
+    is_deeply($filtered->{features}, ['chr1:shared', 'chr2:isolated1', 'FASTA'],
+        'filtered output includes selected top-only sequences and respects the ID filter');
+
+    my $match = bless { _first => 0, features => [] }, 'Local::FeatureWriter';
+    print_omniscient_as_match({ omniscient => $omni, output => $match });
+    my @top = grep { /:(?:region1|shared|isolated1|isolated2|region3)$/ } @{$match->{features}};
+    is_deeply(\@top, [
+        'chr1:region1', 'chr1:shared', 'chr2:isolated1', 'chr2:isolated2', 'chr3:region3',
+    ], 'match output includes top features from every sequence once');
+    is($match->{features}[-1], 'FASTA', 'match output flushes features before FASTA');
+}
+
+{
+    my $parser = AGAT::BioperlGFF->new(-gff_version => 3);
+    my (%omni, %duplicates, %locus, %sequential, %attached, %seen);
+    my @state = (undef, undef, undef, undef, undef, undef);
+    my @records = (
+        "chr1\t.\tmRNA\t10\t20\t.\t+\t.\tParent=gene1;Name=a",
+        "chr1\t.\tmRNA\t10\t20\t.\t+\t.\tName=a;Parent=gene1",
+        "chr1\t.\tmRNA\t10\t20\t.\t+\t.\tParent=gene1;Name=b",
+        "chr1\t.\tmRNA\t10\t20\t.\t+\t.\tParent=gene2;Name=a",
+        "chr1\t.\texon\t10\t20\t1\t+\t.\tParent=tx1;Name=a",
+        "chr1\t.\texon\t10\t20\t1\t+\t.\tParent=tx1;Name=a",
+        "chr1\t.\texon\t10\t20\t2\t+\t.\tParent=tx1;Name=a",
+        "chr1\t.\texon\t10\t20\t1\t+\t.\tParent=tx2;Name=a",
+    );
+    {
+        local $SIG{__WARN__} = sub {};
+        for my $record (@records) {
+            my $feature = AGAT::SeqFeatureLite->new();
+            $parser->from_gff_string($feature, $record);
+            @state = AGAT::OmniscientI::manage_one_feature(
+                {}, $feature, \%omni, \%duplicates, \%locus, \%sequential, \%attached,
+                @state, \%seen,
+            );
+        }
+    }
+    is(scalar @{$omni{level2}{mrna}{gene1}}, 2, 'ID-less transcripts with different attributes are retained');
+    is(scalar @{$omni{level2}{mrna}{gene2}}, 1, 'ID-less transcripts with different parents are retained');
+    is(scalar @{$omni{level3}{exon}{tx1}}, 2, 'ID-less exons with different scores are retained');
+    is(scalar @{$omni{level3}{exon}{tx2}}, 1, 'ID-less exons with different parents are retained');
+    is(scalar(keys %{$duplicates{level2}{mrna}}), 1, 'duplicate transcripts are reported');
+    is(scalar(keys %{$duplicates{level3}{exon}}), 1, 'duplicate exons are reported');
+}
+
+{
+    my $parser = AGAT::BioperlGFF->new(-gff_version => 3);
+    my (%omni, %duplicates, %locus, %sequential, %attached, %seen);
+    my @state = (undef, undef, undef, undef, undef, undef);
+    my @records = (
+        "chr1\t.\tgene\t10\t20\t.\t+\t.\tID=g1",
+        "chr1\t.\tmRNA\t10\t20\t.\t+\t.\tName=transcript",
+        "chr1\t.\tmRNA\t10\t20\t.\t+\t.\tName=transcript",
+        "chr1\t.\tgene\t10\t20\t.\t+\t.\tID=g2",
+        "chr1\t.\tmRNA\t10\t20\t.\t+\t.\tName=transcript",
+    );
+    {
+        local $SIG{__WARN__} = sub {};
+        for my $record (@records) {
+            my $feature = AGAT::SeqFeatureLite->new();
+            $parser->from_gff_string($feature, $record);
+            @state = AGAT::OmniscientI::manage_one_feature(
+                {}, $feature, \%omni, \%duplicates, \%locus, \%sequential, \%attached,
+                @state, \%seen,
+            );
+        }
+    }
+    is(scalar @{$omni{level2}{mrna}{g1}}, 1, 'identical parentless transcripts under one gene are deduplicated');
+    is(scalar @{$omni{level2}{mrna}{g2}}, 1, 'identical parentless transcripts under different genes are retained');
+}
+
 done_testing();
