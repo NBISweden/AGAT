@@ -226,6 +226,7 @@ sub slurp_gff3_file_JD {
 	#	|				HANDLE FEATUTRES PARSING ACCORDING TO TYPE OF INPUTS      |
 	#	+-------------------------------------------------------------------------+
 	my %duplicate;# Hash to store duplicated feature info
+	my %idless_seen;
 	my %locusTAG; # Hash to follow up the locus tag met
 	my %infoSequential;# Hash to store sequential bucket features
 	my %attachedL2Sequential;# Hash to store links between L2 and l1 within sequential cases
@@ -244,7 +245,7 @@ sub slurp_gff3_file_JD {
 		dual_print1 "Parse ARRAY $file\n";
 		foreach my $feature (@{$file}) {
 			($locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new) =
-					manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new);
+					manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new, \%idless_seen);
 	 	}
 		# Call post_process handling
 		post_process(\%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, \%globalWARNS, \%WARNS, $nbWarnLimit, $ontology, $start_run);
@@ -265,13 +266,13 @@ sub slurp_gff3_file_JD {
 							if ( ref($file->{$level}{$tag}{$id}) eq 'ARRAY'){ #level2,#level3
 								foreach my $feature (  sort { ncmp ($a->start."|".$a->end.$a->_tag_value('ID'), $b->start."|".$b->end.$b->_tag_value('ID') ) } @{$file->{$level}{$tag}{$id} }){
 									($locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new) =
-											manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new);
+											manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new, \%idless_seen);
 								}
 							}
 							else{ #level1
 								my $feature = $file->{$level}{$tag}{$id};
 								($locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new) =
-										manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new);
+										manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new, \%idless_seen);
 							}
 						}
 					}
@@ -279,7 +280,7 @@ sub slurp_gff3_file_JD {
 				else{ #extra list of feature
 					foreach my $feature (  sort { ncmp ($a->start."|".$a->end.$a->_tag_value('ID'), $b->start."|".$b->end.$b->_tag_value('ID') ) } @{$file->{$level}} ) {
 						($locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new) =
-								manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new);
+								manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new, \%idless_seen);
 						}
 				}
 			}
@@ -468,7 +469,7 @@ sub slurp_gff3_file_JD {
 					while( my $feature = $gffio->next_feature()) {
 						if($gff_in_format eq "1"){_gff1_corrector($feature);} # case where gff1 has been used to parse.... we have to do some attribute manipulations
 						($locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new) =
-						manage_one_feature($ontology, $feature, $omniscient_clean_clone, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new);
+						manage_one_feature($ontology, $feature, $omniscient_clean_clone, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new, \%idless_seen);
 						$nb_line_read_local++;
 						
 						# Update progress file periodically
@@ -601,7 +602,7 @@ sub slurp_gff3_file_JD {
 			while( my $feature = $gffio->next_feature()) {
 				if($gff_in_format eq "1"){_gff1_corrector($feature);} # case where gff1 has been used to parse.... we have to do some attribute manipulations
 				($locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new) =
-				manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new);
+				manage_one_feature($ontology, $feature, \%omniscient_original, \%duplicate, \%locusTAG, \%infoSequential, \%attachedL2Sequential, $locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new, \%idless_seen);
 				$nb_line_read++;
 			}
 
@@ -838,11 +839,42 @@ sub post_process {
 # $verbose => INT: Verbose level. Bigger the value is, deeper the information sould be. 0 = quiet
 # 		example: 2
 # ====== OUTPUT======= : Omniscient Hash
+# For ID-less features without an explicit parent, include the inferred parent
+# in duplicate detection so identical features assigned to different models are retained.
 sub manage_one_feature{
 
+		my @args = @_;
 		my ($ontology, $feature, $omniscient, $duplicate,
 		$locusTAG_uniq, $infoSequential, $attachedL2Sequential, $last_locusTAGvalue,
-		$last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new)=@_;
+		$last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new, $idless_seen)=@_;
+
+		my $level = get_level($omniscient, $feature);
+		my $idless = !$feature->has_tag('ID') || $feature->_tag_value('ID') eq ' ';
+		my ($key, $key_without_context, $context, $needs_context);
+		if ($idless && defined $level) {
+			$needs_context = ($level eq 'level2' && !$feature->has_tag('Parent') && !$feature->has_tag('gene_id'))
+				|| ($level eq 'level3' && !$feature->has_tag('Parent') && !$feature->has_tag('transcript_id'));
+			$context = _idless_context($level, $needs_context, $last_l1_f, $last_l2_f);
+			$key_without_context = _idless_feature_key($feature);
+			$key = _idless_context_key($key_without_context, $context);
+			if ($idless_seen->{$key}) {
+				push @{$duplicate->{$level}{lc($feature->primary_tag)}{$key}}, $feature;
+				return $last_locusTAGvalue, $last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new;
+			}
+		}
+
+		my @result = _manage_one_feature(@args, $idless);
+		if (defined $key) {
+			my $new_context = _idless_context($level, $needs_context, $result[1], $result[2]);
+			$idless_seen->{_idless_context_key($key_without_context, $new_context)} = 1;
+		}
+		return @result;
+}
+
+sub _manage_one_feature{
+		my ($ontology, $feature, $omniscient, $duplicate,
+		$locusTAG_uniq, $infoSequential, $attachedL2Sequential, $last_locusTAGvalue,
+		$last_l1_f, $last_l2_f, $last_l3_f, $last_f, $lastL1_new, $idless_seen, $idless)=@_;
 
 		my $seq_id = $feature->seq_id;					#col1
 		my $source_tag = lc($feature->source_tag);		#col2
@@ -879,7 +911,7 @@ sub manage_one_feature{
 							$LEVELS->{'level1'}{$primary_tag} eq 'topfeature'){
 
 					$id = _check_uniq_id_feature($omniscient, $feature, 'level1');
-					if(! _it_is_duplication($duplicate, $omniscient, $feature, 'level1')){
+					if(! _it_is_duplication($duplicate, $omniscient, $feature, 'level1', $idless)){
 						$omniscient->{"level1"}{$primary_tag}{lc($id)}=$feature;
 						dual_print({'string' => "::::::::::0Push-L1-omniscient level1 || $primary_tag || $id = ".$feature->gff_string()."\n", 'debug_only' => 1});
 					}
@@ -893,7 +925,7 @@ sub manage_one_feature{
 
 				#####################
 				# Ckeck duplication #
-				if(! _it_is_duplication($duplicate, $omniscient, $feature, 'level1')){
+				if(! _it_is_duplication($duplicate, $omniscient, $feature, 'level1', $idless)){
 
 						################
 						# Save feature #
@@ -1035,7 +1067,7 @@ sub manage_one_feature{
 
 				#####################
 				# Ckeck duplication #
-				if(! _it_is_duplication($duplicate, $omniscient, $feature, 'level2')){
+				if(! _it_is_duplication($duplicate, $omniscient, $feature, 'level2', $idless)){
 
 						############################################
 						# keep track of link between level2->leve1 #
@@ -1274,7 +1306,7 @@ sub manage_one_feature{
 						create_or_replace_tag($feature_clone,'Parent',$parent); #modify Parent To keep only one
 						_check_uniq_id_feature($omniscient, $feature_clone, 'level3'); #Will change the ID if needed
 
-						if( ! _it_is_duplication($duplicate, $omniscient, $feature_clone, 'level3') ){
+						if( ! _it_is_duplication($duplicate, $omniscient, $feature_clone, 'level3', $idless) ){
 							dual_print({'string' => "::::::::::Push-L3-omniscient-8 level3 || $primary_tag || ".lc($parent)." == ".$feature_clone->gff_string."\n", 'debug_only' => 1});
 							push (@{$omniscient->{"level3"}{$primary_tag}{lc($parent)}}, $feature_clone);
 						}
@@ -1284,14 +1316,14 @@ sub manage_one_feature{
 
 						# It is the first parent. Do not clone the feature
 						create_or_replace_tag($feature,'Parent',$parent); #modify Parent To keep only one
-						if( ! _it_is_duplication($duplicate, $omniscient, $feature, 'level3') ){
+						if( ! _it_is_duplication($duplicate, $omniscient, $feature, 'level3', $idless) ){
 							dual_print({'string' => "::::::::::Push-L3-omniscient-9 level3 || $primary_tag || ".lc($parent)." == ".$feature->gff_string."\n", 'debug_only' => 1});
 							push (@{$omniscient->{"level3"}{$primary_tag}{lc($parent)}}, $feature);
 						}
 
 					}
 					#It is not a duplicated feature => save it in omniscient
-					elsif( ! _it_is_duplication($duplicate, $omniscient, $feature, 'level3') ){
+					elsif( ! _it_is_duplication($duplicate, $omniscient, $feature, 'level3', $idless) ){
  						#the simpliest case. One parent only
 						dual_print({'string' => "::::::::::Push-L3-omniscient-10 level3 || $primary_tag || ".lc($parent)." == ".$feature->gff_string."\n", 'debug_only' => 1});
 						push (@{$omniscient->{"level3"}{$primary_tag}{lc($parent)}}, $feature);
@@ -1425,11 +1457,38 @@ sub _get_comon_tag_value{
 	return $locusName;
 }
 
-# feature is not yet saved in omniscient !
-# The ID attribute of the feature has been already processed to be uniq.
-# original ID is in the $uniqID hash
+
+# For ID-less features without an explicit parent, include the inferred parent
+# in duplicate detection so identical features assigned to different models are retained.
+# For example, two identical exons appearing under different transcripts may have the same fields but belong to different models. 
+# When Parent is present, comparing attributes already distinguishes them.
+sub _idless_context {
+	my ($level, $needs_context, $last_l1_f, $last_l2_f) = @_;
+	return '' unless $needs_context;
+	my $parent = $level eq 'level2' ? $last_l1_f : ($last_l2_f || $last_l1_f);
+	return $parent ? $parent->_tag_value('ID') : '';
+}
+
+sub _idless_context_key {
+	my ($key, $context) = @_;
+	return length($context) . ':' . $context . $key;
+}
+
+sub _idless_feature_key {
+	my ($feature) = @_;
+	my @values = ($feature->seq_id, $feature->source_tag, $feature->primary_tag,
+		$feature->start, $feature->end, $feature->score, $feature->strand, $feature->phase);
+	foreach my $tag (sort $feature->get_all_tags()) {
+		my @tag_values = $feature->get_tag_values($tag);
+		push @values, $tag, scalar(@tag_values), @tag_values;
+	}
+	return join '', map { defined($_) ? 'D' . length($_) . ':' . $_ : 'U' } @values;
+}
+
+# The feature's original ID is stored in hashID after unique-ID assignment.
 sub _it_is_duplication{
-	my ($duplicate, $omniscient, $feature, $level)=@_;
+	my ($duplicate, $omniscient, $feature, $level, $idless)=@_;
+	return if $idless;
 
 	my $is_dupli=undef;
 	my $feature_start = $feature->start;
@@ -3613,7 +3672,7 @@ sub _check_duplicates{
 
 		my $keyExist = keys %{$duplicate};
 		if($keyExist){#print result
-			dual_print({ 'string' => "Duplicates detected! (Same chr/contig/scaffold, same position, same ID)\n"});
+			dual_print({ 'string' => "Duplicates detected! (Matching positions and IDs or Parents, or identical features without IDs)\n"});
 
 			my $string="";
 			foreach my $level (keys %{$duplicate}){ # primary_tag_key_level1 = gene or repeat etc...
@@ -3658,7 +3717,9 @@ sub get_general_info{
 	my $last_print_time = time;
 	my $fh = open_maybe_gz($file);
 	my ($filename,$path,$file_ext) = fileparse($file,qr/\.[^.]*/);
-	my $nb_line_splitfile=0;
+	my %chunk_for_seq;
+	my %chunk_sizes;
+	my $chunk_name;
 	my $start_split=1;
 	my $out_fh;
 	my $collect_start_info="";
@@ -3715,19 +3776,20 @@ sub get_general_info{
 
 		# in case of parallelization, we need to chunck file by sequence
 		if ($CONFIG->{cpu} > 0){
-			# Si l'identifiant change, on change de fichier // At least 10 000 lines per file to avoid tiny files - $nb_field != 9 to not cut if we are in a middle of a fasta or comment
-			if  ( $id and ( ( $id ne $previous_id and $nb_line_splitfile >= $CONFIG->{"minimum_chunk_size"} and $col_nb == 9 ) or $start_split ) ) {
-				
-				# Fermer le précédent filehandle s'il existe
-				close $out_fh if defined $out_fh;
-
-				# Ouvrir un nouveau fichier pour le nouvel ID
-				open($out_fh, '>>', "$AGAT_TMP/$filename"."_".$id) or die "Impossible de créer $AGAT_TMP/$filename"."_"."$id : $!" if ( $id );
-				# reset counter
-				$nb_line_splitfile=0;
-				
-				# unlock it only when we encounter the first feature line
-				if($start_split){
+			if ($id) {
+				my $target = $chunk_for_seq{$id};
+				if (!defined $target) {
+					$target = ($start_split || ($id ne $previous_id && $chunk_sizes{$chunk_name} >= $CONFIG->{"minimum_chunk_size"}))
+						? "${filename}_$id" : $chunk_name;
+					$chunk_for_seq{$id} = $target;
+				}
+				if ($start_split || $target ne $chunk_name) {
+					close $out_fh if defined $out_fh;
+					open($out_fh, '>>', "$AGAT_TMP/$target") or die "Cannot create $AGAT_TMP/$target: $!";
+					$chunk_name = $target;
+					$chunk_sizes{$chunk_name} //= 0;
+				}
+				if ($start_split) {
 					$start_split = 0;
 					print $out_fh $collect_start_info;
 				}
@@ -3738,7 +3800,7 @@ sub get_general_info{
 
 			$previous_id = $id if $id;
 			print $out_fh "$_";
-			$nb_line_splitfile++;
+			$chunk_sizes{$chunk_name}++;
 		}
 	} 
 	# close the read filehandle and the last filehandle write

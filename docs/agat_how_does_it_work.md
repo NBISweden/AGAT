@@ -22,7 +22,7 @@ Below you will find more information about peculiarity of this data structure, a
 * It creates missing parental features. (e.g if a level2 or level3 feature do not have parental feature(s) we create the missing level2 and/or level1 feature(s)).    
 * It creates missing mandatory attributes (ID and/or Parent).  
 * It fixes identifier to be uniq.  
-* It removes duplicated features (same position, same ID, same Parent).  
+* It removes duplicated features (same position, same ID, same Parent). For features without an ID, all original fields and attributes must match; inferred parent context is also considered.   Features without an ID are duplicates only when all their original fields and attributes match, including their parent context.
 * It expands level3 features sharing multiple parents (e.g  if one exon has list of multiple parent mRNA in its Parent attribute, one exon per parent with uniq ID will be created.  
 * It fixes feature location errors (e.g an mRNA spanning over its gene location, we fix the gene location).  
 * It adds UTR if possible (CDS and exon present).  
