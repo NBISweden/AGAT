@@ -7,7 +7,6 @@ use Try::Tiny;
 use File::Basename;
 use Bio::DB::Taxonomy;
 use Getopt::Long;
-use Bio::DB::Fasta;
 use Pod::Usage;
 use List::MoreUtils qw(uniq);
 use AGAT::AGAT;
@@ -219,7 +218,7 @@ _print1( "Done\n",0);
 #### Parse protein fasta #
 _print1( "Parsing the protein fasta file $protein_fasta\n",0);
 my $nbFastaSeq=0;
-my $db_prot = Bio::DB::Fasta->new($protein_fasta);
+my ($db_prot, $fasta_tempdir) = open_indexed_fasta($protein_fasta);
 my @long_ids_prot      = $db_prot->get_all_primary_ids;
 my %allIDs_prot; # save ID in lower case to avoid cast problems
 foreach my $long_id (@long_ids_prot){

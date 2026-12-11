@@ -7,7 +7,6 @@ use File::Basename;
 use Getopt::Long;
 use Pod::Usage;
 use List::MoreUtils qw(uniq);
-use Bio::DB::Fasta;
 use Bio::SeqIO;
 use AGAT::AGAT;
 
@@ -95,7 +94,7 @@ my ($hash_omniscient) = slurp_gff3_file_JD({ input => $gff });
 ####################
 # index the genome #
 my $nbFastaSeq=0;
-my $db = Bio::DB::Fasta->new($file_fasta);
+my ($db, $fasta_tempdir) = open_indexed_fasta($file_fasta);
 my @ids      = $db->get_all_primary_ids;
 my %allIDs; # save ID in lower case to avoid cast problems
 foreach my $id (@ids ){$allIDs{lc($id)}=$id;}

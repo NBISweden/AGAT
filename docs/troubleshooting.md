@@ -92,12 +92,25 @@ or
 MSG: Each line of the file must be less than 65,536 characters.
 ```
 
+**UNTIL AGAT v1.7**
+
 Bio::DB::Fasta from Bioperl cannot handle line with more than 65,536 characters. So you must fold you fasta sequence before to run AGAT's scripts:
+
 ```
 # Fold to 80 characters by line. 
 # Be careful if you have long headers that can be folded over several lines. You must first shorten them, or fold with higher value.
 fold input.fa > output.fa
 ```
+**AFTER AGAT v1.7**
+
+For FASTA files opened with Bio::DB::Fasta, AGAT checks the wrapping before
+indexing. Sequence lines longer than BioPerl's 65,535-byte limit or inconsistent
+wrapping within a record are rewrapped in a temporary file. Blank lines, mixed
+line endings, and a missing final newline are also normalized for safe indexing.
+The original file is not modified. Compatible files are indexed directly,
+although the check still reads the entire file. Temporary disk space is needed
+when rewrapping is required. Headers are preserved and must fit within BioPerl's
+index limit.
 
 
 ## How to use codon table 0 (codon table 1 is used instead)?

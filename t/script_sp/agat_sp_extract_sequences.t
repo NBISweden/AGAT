@@ -6,6 +6,7 @@ use FindBin qw($Bin);
 use lib "$Bin/../lib";
 use File::Spec::Functions qw(catfile catdir);
 use Cwd qw(abs_path);
+use Bio::SeqIO;
 use AGAT::TestUtilities; 
 use Test::More;
 
@@ -92,6 +93,29 @@ my $script = $script_prefix . catfile($bin_dir, "agat_sp_extract_sequences.pl");
         " --keep_parent_attributes -o $outtmp"
     );
     check_diff($outtmp, $result, 'extract_sequences keep_parent_attributes');
+}
+
+{
+    my $dir = setup_tempdir();
+    my $fasta = catfile($dir, 'long.fa');
+    my $gff = catfile($dir, 'long.gff');
+    my $out = catfile($dir, 'extracted.fa');
+    my $sequence = ('ACGTTGCA' x 9000) . 'TT';
+    open my $fa, '>', $fasta or die "Cannot write $fasta: $!";
+    print {$fa} ">chr1 description\n$sequence\n>chr2\nACGT\n";
+    close $fa or die "Cannot close $fasta: $!";
+    open my $annotation, '>', $gff or die "Cannot write $gff: $!";
+    print {$annotation} "##gff-version 3\n",
+        "chr1\ttest\tgene\t65520\t65600\t.\t+\t.\tID=gene1\n",
+        "chr1\ttest\tmRNA\t65520\t65600\t.\t+\t.\tID=tx1;Parent=gene1\n",
+        "chr1\ttest\texon\t65520\t65600\t.\t+\t.\tID=exon1;Parent=tx1\n";
+    close $annotation or die "Cannot close $gff: $!";
+    is(check_quiet_run("$script --gff $gff --fasta $fasta -t gene -o $out"),
+        0, 'extract script accepts oversized FASTA line');
+    my $reader = Bio::SeqIO->new(-file => $out, -format => 'fasta');
+    my $extracted = $reader->next_seq;
+    is(defined($extracted) ? $extracted->seq : undef, substr($sequence, 65519, 81),
+        'extract script returns correct subsequence');
 }
 
 done_testing();

@@ -9,7 +9,6 @@ use Carp;
 use Getopt::Long;
 use IO::File;
 use Pod::Usage;
-use Bio::DB::Fasta;
 use AGAT::AGAT;
 
 start_script();
@@ -93,7 +92,7 @@ my ($hash_omniscient) = slurp_gff3_file_JD({ input => $opt_file });
 
 ####################
 # index the genome #
-my $db_fasta = Bio::DB::Fasta->new($file_fasta);
+my ($db_fasta, $fasta_tempdir) = open_indexed_fasta($file_fasta);
 # save ID in lower case to avoid cast problems
 my %allIDs;
 my @ids_db_fasta     = $db_fasta->get_all_primary_ids;

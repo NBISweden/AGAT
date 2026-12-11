@@ -10,7 +10,6 @@ use Pod::Usage;
 use LWP::UserAgent;
 use List::MoreUtils qw(uniq);
 use Sort::Naturally;
-use Bio::DB::Fasta;
 use Bio::SeqIO;
 use AGAT::AGAT;
 
@@ -167,7 +166,7 @@ my ($hash_omniscient) =slurp_gff3_file_JD({ input => $gff });
 
 ####################
 # index the genome #
-my $db_fasta = Bio::DB::Fasta->new($file_fasta);
+my ($db_fasta, $fasta_tempdir) = open_indexed_fasta($file_fasta);
 # save ID in lower case to avoid cast problems
 my %all_db_fasta_IDs;
 my @ids_db_fasta     = $db_fasta->get_all_primary_ids;
@@ -175,7 +174,7 @@ foreach my $id (@ids_db_fasta ){$all_db_fasta_IDs{lc($id)}=$id;}
 dual_print1 "Fasta file parsed\n";
 
 
-my $db_db = Bio::DB::Fasta->new($file_db);
+my ($db_db, $db_tempdir) = open_indexed_fasta($file_db);
 # save ID in lower case to avoid cast problems
 my %all_db_db_IDs;
 my @ids_db_db     = $db_db->get_all_primary_ids;
