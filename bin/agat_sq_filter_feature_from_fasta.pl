@@ -5,7 +5,6 @@ use warnings;
 use Carp;
 use Pod::Usage;
 use Getopt::Long;
-use Bio::DB::Fasta;
 use IO::File ;
 use AGAT::AGAT;
 start_script();
@@ -65,7 +64,7 @@ my $gffout = prepare_gffout( $outfile );
 
 #### read fasta
 my $nbFastaSeq=0;
-my $db = Bio::DB::Fasta->new($opt_fastafile);
+my ($db, $fasta_tempdir) = open_indexed_fasta($opt_fastafile);
 dual_print1 "Fasta file parsed\n";
 
 # get all seq id from fasta and convert to hash

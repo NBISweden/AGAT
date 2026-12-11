@@ -5,7 +5,6 @@ use warnings;
 use Pod::Usage;
 use Getopt::Long;
 use Bio::SeqIO ;
-use Bio::DB::Fasta;
 use File::Basename;
 use AGAT::AGAT;
 
@@ -86,7 +85,7 @@ my $hash_l1_grouped = group_l1IDs_from_omniscient($hash_omniscient);
 
 #### read fasta
 my $nbFastaSeq=0;
-my $db = Bio::DB::Fasta->new($opt_fastafile);
+my ($db, $fasta_tempdir) = open_indexed_fasta($opt_fastafile);
 my @ids      = $db->get_all_primary_ids;
 my %allIDs; # save ID in lower case to avoid cast problems
 foreach my $id (@ids ){$allIDs{lc($id)}=$id;}

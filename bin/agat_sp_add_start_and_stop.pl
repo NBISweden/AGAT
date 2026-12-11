@@ -7,7 +7,6 @@ use Sort::Naturally;
 use Carp;
 use Getopt::Long;
 use Pod::Usage;
-use Bio::DB::Fasta;
 use Bio::Tools::CodonTable;
 use Clone 'clone';
 use AGAT::AGAT;
@@ -93,7 +92,7 @@ my ($hash_omniscient) = slurp_gff3_file_JD({ input => $opt_file });
 
 ####################
 # index the genome #
-my $db = Bio::DB::Fasta->new($file_fasta);
+my ($db, $fasta_tempdir) = open_indexed_fasta($file_fasta);
 dual_print1 "Fasta file parsed\n";
 
 my $counter_start_missing = 0;

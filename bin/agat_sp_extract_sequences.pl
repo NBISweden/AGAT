@@ -7,7 +7,6 @@ use Clone 'clone';
 use Getopt::Long;
 use Sort::Naturally;
 use Bio::SeqIO;
-use Bio::DB::Fasta;
 use AGAT::AGAT;
 
 start_script();
@@ -154,7 +153,7 @@ my $hash_l1_grouped = group_l1features_from_omniscient($hash_omniscient);
 
 #### read fasta
 my $nbFastaSeq=0;
-my $db = Bio::DB::Fasta->new($opt_fastafile);
+my ($db, $fasta_tempdir) = open_indexed_fasta($opt_fastafile);
 my @ids      = $db->get_all_primary_ids;
 my %allIDs; # save ID in lower case to avoid cast problems
 foreach my $id (@ids ){$allIDs{lc($id)}=$id;}

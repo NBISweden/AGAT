@@ -7,7 +7,6 @@ use Clone 'clone';
 use Getopt::Long;
 use Pod::Usage;
 use List::MoreUtils qw(uniq);
-use Bio::DB::Fasta;
 use Bio::SeqIO;
 use AGAT::AGAT;
 
@@ -79,7 +78,7 @@ my ($hash_omniscient) = slurp_gff3_file_JD({ input => $gff });
 
 ####################
 # index the genome #
-my $db = Bio::DB::Fasta->new($file_fasta);
+my ($db, $fasta_tempdir) = open_indexed_fasta($file_fasta);
 dual_print1 "Fasta file parsed\n";
 
 ####################

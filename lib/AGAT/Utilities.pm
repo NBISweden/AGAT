@@ -9,10 +9,13 @@ use Time::Seconds;
 use POSIX qw(strftime);
 use Scalar::Util qw(reftype);
 use IO::Uncompress::Gunzip qw($GunzipError);
+use Bio::DB::Fasta;
+use File::Spec;
+use File::Temp;
 use Exporter;
 
 our @ISA = qw(Exporter);
-our @EXPORT = qw(exists_keys exists_undef_value get_proper_codon_table surround_text open_maybe_gz
+our @EXPORT = qw(exists_keys exists_undef_value get_proper_codon_table surround_text open_maybe_gz open_indexed_fasta
 sizedPrint activate_warning_limit print_time dual_print dual_print1 dual_print2 file_text_line print_wrap_text
 string_sep_to_hash get_memory_usage print_omniscient_keys get_nbline start_script end_script 
 set_progression_counter update_progression_counter
@@ -97,6 +100,140 @@ sub open_maybe_gz {
             or die "Cannot open $file: $!\n";
         return $fh;
     }
+}
+
+# The second return value keeps the temporary FASTA and its index alive.
+sub open_indexed_fasta {
+    my ($file) = @_;
+    die "open_indexed_fasta requires two return values to retain temporary files\n"
+        unless wantarray;
+
+    if (-d $file) {
+        warn "FASTA directory '$file' is passed to BioPerl without checking its wrapping\n";
+        return (Bio::DB::Fasta->new($file), undef);
+    }
+
+    my ($needs_wrap, $width, $previous, $line_length, $header, $nonspace,
+        $newline, $line_number) = (0, undef, undef, 0, 0, 0, undef, 0);
+
+    _visit_fasta_fragments($file, sub {
+        my ($part, $start, $end) = @_;
+        if ($start) {
+            $line_number++;
+            $line_length = 0;
+            $header = substr($part, 0, 1) eq '>';
+            $nonspace = 0;
+        }
+        $line_length += length $part;
+        $nonspace ||= $part =~ /\S/;
+        return unless $end;
+
+        my $ending = $part =~ /\r\n\z/ ? 2 : $part =~ /\n\z/ ? 1 : 0;
+        if ($ending) {
+            $needs_wrap = 1 if defined($newline) && $ending != $newline;
+            $newline = $ending unless defined $newline;
+        } else {
+            $needs_wrap = 1;
+        }
+        if ($header) {
+            die "FASTA header on line $line_number of '$file' exceeds BioPerl's 65535-byte limit\n"
+                if $line_length > 65535;
+            $needs_wrap = 1 if defined($previous) && $previous > $width;
+            ($width, $previous) = (undef, undef);
+        } elsif (!$nonspace) {
+            $needs_wrap = 1;
+        } else {
+            my $bases = $line_length - $ending;
+            $needs_wrap = 1 if $line_length > 65535;
+            $needs_wrap = 1 if defined($previous) && $previous != $width;
+            $width = $bases unless defined $width;
+            $previous = $bases;
+        }
+    });
+    $needs_wrap = 1 if defined($previous) && $previous > $width;
+
+    return (Bio::DB::Fasta->new($file), undef) unless $needs_wrap;
+
+    my $tempdir = File::Temp->newdir('agat-fasta-XXXXXXXX', TMPDIR => 1, CLEANUP => 1);
+    my $wrapped = File::Spec->catfile("$tempdir", 'sequences.fa');
+    open my $out, '>:raw', $wrapped or die "Cannot write temporary FASTA '$wrapped': $!\n";
+    my ($is_header, $column, $possibly_blank, $has_nonspace, $line_pos, $line_column) = (0, 0);
+    _visit_fasta_fragments($file, sub {
+        my ($part, $start, $end) = @_;
+        if ($start) {
+            $is_header = substr($part, 0, 1) eq '>';
+            if ($is_header && $column) {
+                print {$out} "\n" or die "Cannot write temporary FASTA '$wrapped': $!\n";
+                $column = 0;
+            }
+            $possibly_blank = !$is_header && $part =~ /\A\s/;
+            $has_nonspace = 0;
+            if ($possibly_blank) {
+                $line_pos = tell($out);
+                die "Cannot determine position in temporary FASTA '$wrapped': $!\n" if $line_pos < 0;
+                $line_column = $column;
+            }
+        }
+        $has_nonspace ||= $part =~ /\S/ if $possibly_blank;
+        $part =~ s/\r?\n\z// if $end;
+        if ($is_header) {
+            print {$out} $part or die "Cannot write temporary FASTA '$wrapped': $!\n";
+            print {$out} "\n" or die "Cannot write temporary FASTA '$wrapped': $!\n" if $end;
+        } else {
+            if ($column && length $part) {
+                my $take = 80 - $column;
+                my $piece = substr($part, 0, $take, '');
+                print {$out} $piece or die "Cannot write temporary FASTA '$wrapped': $!\n";
+                $column += length $piece;
+                if ($column == 80) {
+                    print {$out} "\n" or die "Cannot write temporary FASTA '$wrapped': $!\n";
+                    $column = 0;
+                }
+            }
+            if (length $part) {
+                $column = length($part) % 80;
+                $part =~ s/(.{80})/$1\n/gs;
+                print {$out} $part or die "Cannot write temporary FASTA '$wrapped': $!\n";
+            }
+            if ($end && $possibly_blank && !$has_nonspace) {
+                seek($out, $line_pos, 0) or die "Cannot seek in temporary FASTA '$wrapped': $!\n";
+                truncate($out, $line_pos) or die "Cannot truncate temporary FASTA '$wrapped': $!\n";
+                $column = $line_column;
+            }
+        }
+    });
+    print {$out} "\n" or die "Cannot write temporary FASTA '$wrapped': $!\n" if $column;
+    close $out or die "Cannot close temporary FASTA '$wrapped': $!\n";
+
+    return (Bio::DB::Fasta->new($wrapped), $tempdir);
+}
+
+# Deliver bounded fragments, retaining the final byte until the line ending is known.
+sub _visit_fasta_fragments {
+    my ($file, $visit) = @_;
+    open my $fh, '<:raw', $file or die "Cannot open FASTA '$file': $!\n";
+    my ($buffer, $start) = ('', 1);
+    while (1) {
+        my $read = read($fh, my $chunk, 65536);
+        die "Cannot read FASTA '$file': $!\n" unless defined $read;
+        last unless $read;
+        $buffer .= $chunk;
+        my $offset = 0;
+        while ((my $end = index($buffer, "\n", $offset)) >= 0) {
+            my $part = substr($buffer, $offset, $end - $offset + 1);
+            $visit->($part, $start, 1);
+            $start = 1;
+            $offset = $end + 1;
+        }
+        substr($buffer, 0, $offset, '') if $offset;
+        if (length($buffer) > 65536) {
+            my $part = substr($buffer, 0, length($buffer) - 1, '');
+            $visit->($part, $start, 0);
+            $start = 0;
+        }
+    }
+    $visit->($buffer, $start, 1) if length $buffer;
+    close $fh or die "Cannot close FASTA '$file': $!\n";
 }
 
 # save @ARGV and starting time

@@ -4,7 +4,6 @@ use strict;
 use warnings;
 use Pod::Usage;
 use Getopt::Long;
-use Bio::DB::Fasta;
 use AGAT::AGAT;
 
 start_script();
@@ -67,7 +66,7 @@ my ($hash_omniscient) = slurp_gff3_file_JD({ input => $opt_gff });
 
 ####################
 # index the genome #
-my $db = Bio::DB::Fasta->new($opt_fasta);
+my ($db, $fasta_tempdir) = open_indexed_fasta($opt_fasta);
 dual_print1 "Fasta file parsed\n";
 
 ###

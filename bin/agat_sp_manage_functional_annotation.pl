@@ -8,7 +8,6 @@ use Getopt::Long;
 use IO::File;
 use Pod::Usage;
 use List::MoreUtils qw(uniq);
-use Bio::DB::Fasta;
 use AGAT::AGAT;
 
 #use Data::Dumper; # JN: for dedug printing
@@ -242,13 +241,13 @@ print_omniscient_statistics(
 
 #####################
 # Manage Blast File #
-my $db;
+my ($db, $fasta_tempdir);
 my %allIDs;
 
 if (defined $opt_BlastFile) {
   # read fasta file and save info in memory
   dual_print1 "Look at the fasta database";
-  $db = Bio::DB::Fasta->new($opt_dataBase);
+  ($db, $fasta_tempdir) = open_indexed_fasta($opt_dataBase);
 
   # JN: Begin parse fasta
   # JN: Alternative parsing of fasta. Picking up GNs as we go.

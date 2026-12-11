@@ -4,7 +4,6 @@ use strict;
 use warnings;
 use Getopt::Long;
 use Pod::Usage;
-use Bio::DB::Fasta;
 use File::Basename;
 use Bio::SeqIO;
 use AGAT::AGAT;
@@ -77,7 +76,7 @@ else{
 
 #### read fasta
 my $nbFastaSeq=0;
-my $db = Bio::DB::Fasta->new($fasta);
+my ($db, $fasta_tempdir) = open_indexed_fasta($fasta);
 my @ids      = $db->get_all_primary_ids;
 my %allIDs; # save ID in lower case to avoid cast problems
 foreach my $id (@ids ){$allIDs{lc($id)}=$id;}
