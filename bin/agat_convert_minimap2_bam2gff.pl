@@ -269,18 +269,18 @@ sub get_aligned_coords {
 
 	$genome_lend--;
 
-	while ($alignment =~ /(\d+)([A-Z])/g) {
+	while ($alignment =~ /(\d+)([A-Z=])/g) {
 
 		my $len = $1;
 		my $code = $2;
 
-		unless ($code =~ /^[MSDNIH]$/) {
+		unless ($code =~ /^[M=XSDNIH]$/) {
 			die  "Error, cannot parse cigar code [$code] ";
 		}
 
 		#print "parsed $len,$code\n";
 
-		if ($code eq 'M') { # aligned bases match or mismatch
+		if ($code eq 'M' || $code eq '=' || $code eq 'X') { # aligned bases
 
 			my $genome_rend = $genome_lend + $len;
 			my $query_rend = $query_lend + $len;
@@ -362,6 +362,16 @@ agat_convert_minimap2_bam2gff.pl
 =head1 DESCRIPTION
 
 The script converts output from minimap2 (bam or sam) into gff file.
+
+SAM version 1.3 introduced the extended CIGAR operations C<=> (sequence match)
+and C<X> (sequence mismatch). C<M> represents an aligned base that may be
+either a match or a mismatch. For example, C<9=1X> and C<10M> cover the same
+alignment coordinates, but only the former identifies the mismatch. This script
+accepts all three operations in SAM and BAM input, regardless of the optional
+C<@HD VN> version header; no CIGAR conversion is needed. Alignment identity
+and filtering use the C<NM> tag, not the C<X> operations; if C<NM> is absent,
+zero differences are assumed. See L<the SAM specification|https://samtools.github.io/hts-specs/SAMv1.pdf>.
+
 To get bam from minimap2 use the following command:
 minimap2 -ax splice:hq genome.fa Asecodes_parviclava.nucest.fa | samtools sort -O BAM -o output.bam
 To use bam with this script you will need samtools in your path.
