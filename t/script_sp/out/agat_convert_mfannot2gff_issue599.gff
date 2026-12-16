@@ -96,7 +96,7 @@ mito_(reversed)	AGAT	gene	17597	20070	.	+	.	ID=nad1;Name=nad1;locus_tag=nad1
 mito_(reversed)	AGAT	mRNA	17597	20070	.	+	.	ID=mRNA_nad1;Parent=nad1;Name=nad1;locus_tag=nad1
 mito_(reversed)	AGAT	exon	17597	18232	.	+	.	ID=exon_nad1;Parent=mRNA_nad1;Name=nad1;locus_tag=nad1
 mito_(reversed)	AGAT	exon	19636	20070	.	+	.	ID=exon_nad1_1;Parent=mRNA_nad1;Name=nad1;locus_tag=nad1
-mito_(reversed)	AGAT	intron	18233	19635	.	+	.	ID=intron_nad1;Parent=mRNA_nad1;Name=nad1;locus_tag=nad1
+mito_(reversed)	AGAT	intron	18233	19635	.	+	.	ID=intron_nad1;Parent=mRNA_nad1;Name=nad1;group=IB;locus_tag=nad1
 mito_(reversed)	AGAT	gene	18720	18941	.	+	.	ID=gene_orf73;Name=orf73;Note=GIY-YIG;evalue=1e-17;hmm_match=18765-18924;locus_tag=orf73
 mito_(reversed)	AGAT	mRNA	18720	18941	.	+	.	ID=mRNA_orf73;Parent=gene_orf73;Name=orf73;Note=GIY-YIG;evalue=1e-17;hmm_match=18765-18924;locus_tag=orf73
 mito_(reversed)	AGAT	exon	18720	18941	.	+	.	ID=agat-exon-53;Parent=mRNA_orf73;Name=orf73;Note=GIY-YIG;evalue=1e-17;hmm_match=18765-18924;locus_tag=orf73
@@ -113,7 +113,7 @@ mito_(reversed)	AGAT	gene	21598	25390	.	+	.	ID=cox1;Name=cox1;locus_tag=cox1
 mito_(reversed)	AGAT	mRNA	21598	25390	.	+	.	ID=mRNA_cox1;Parent=cox1;Name=cox1;locus_tag=cox1
 mito_(reversed)	AGAT	exon	21598	22300	.	+	.	ID=exon_cox1;Parent=mRNA_cox1;Name=cox1;locus_tag=cox1
 mito_(reversed)	AGAT	exon	23625	25390	.	+	.	ID=exon_cox1_1;Parent=mRNA_cox1;Name=cox1;locus_tag=cox1
-mito_(reversed)	AGAT	intron	22301	23624	.	+	.	ID=intron_cox1;Parent=mRNA_cox1;Name=cox1;locus_tag=cox1
+mito_(reversed)	AGAT	intron	22301	23624	.	+	.	ID=intron_cox1;Parent=mRNA_cox1;Name=cox1;group=ID;locus_tag=cox1
 mito_(reversed)	AGAT	gene	22303	23193	.	+	.	ID=gene_orf296;Name=orf296;Note=LAGLIDADG;evalue=6.6e-70;hmm_match=22294-23188;host_gene=cox1;host_intron=I1;locus_tag=orf296
 mito_(reversed)	AGAT	mRNA	22303	23193	.	+	.	ID=mRNA_orf296;Parent=gene_orf296;Name=orf296;Note=LAGLIDADG;evalue=6.6e-70;hmm_match=22294-23188;host_gene=cox1;host_intron=I1;locus_tag=orf296
 mito_(reversed)	AGAT	exon	22303	23193	.	+	.	ID=agat-exon-46;Parent=mRNA_orf296;Name=orf296;Note=LAGLIDADG;evalue=6.6e-70;hmm_match=22294-23188;host_gene=cox1;host_intron=I1;locus_tag=orf296
@@ -184,7 +184,7 @@ mito_(reversed)	AGAT	gene	42327	44755	.	+	.	ID=cob;Name=cob;locus_tag=cob
 mito_(reversed)	AGAT	mRNA	42327	44755	.	+	.	ID=mRNA_cob;Parent=cob;Name=cob;locus_tag=cob
 mito_(reversed)	AGAT	exon	42327	42719	.	+	.	ID=exon_cob;Parent=mRNA_cob;Name=cob;locus_tag=cob
 mito_(reversed)	AGAT	exon	43949	44755	.	+	.	ID=exon_cob_1;Parent=mRNA_cob;Name=cob;locus_tag=cob
-mito_(reversed)	AGAT	intron	42720	43948	.	+	.	ID=intron_cob;Parent=mRNA_cob;Name=cob;locus_tag=cob
+mito_(reversed)	AGAT	intron	42720	43948	.	+	.	ID=intron_cob;Parent=mRNA_cob;Name=cob;group=ID;locus_tag=cob
 mito_(reversed)	AGAT	gene	42720	43616	.	+	.	ID=gene_orf298;Name=orf298;Note=GIY-YIG;evalue=8.2e-66;hmm_match=42786-43605;host_gene=cob;host_intron=I1;locus_tag=orf298
 mito_(reversed)	AGAT	mRNA	42720	43616	.	+	.	ID=mRNA_orf298;Parent=gene_orf298;Name=orf298;Note=GIY-YIG;evalue=8.2e-66;hmm_match=42786-43605;host_gene=cob;host_intron=I1;locus_tag=orf298
 mito_(reversed)	AGAT	exon	42720	43616	.	+	.	ID=agat-exon-47;Parent=mRNA_orf298;Name=orf298;Note=GIY-YIG;evalue=8.2e-66;hmm_match=42786-43605;host_gene=cob;host_intron=I1;locus_tag=orf298

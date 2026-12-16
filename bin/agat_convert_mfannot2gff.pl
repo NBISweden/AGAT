@@ -94,6 +94,12 @@ sub classify_mfannot_feature {
     if ($raw_name =~ /^(?:rnl|rns)$/i) {
         return { name => $raw_name, type => 'rRNA' };
     }
+	if ($raw_name =~ /^Sig-/i) {
+		return { name => $raw_name, type => 'mfannot_signal' };
+	}
+	if ($raw_name =~ /^RNA$/i) {
+		return { name => $raw_name, type => 'mfannot_rna' };
+	}
     if ($raw_name =~ /^orf/i) {
         return { name => $raw_name, type => 'mfannot_orf' };
     }
@@ -105,11 +111,12 @@ sub classify_mfannot_feature {
 # feature direction, so the coordinate represented by a marker depends on
 # both the arrow and whether it denotes a start or end boundary.
 sub mfannot_boundary_coordinate {
-    my ($direction, $boundary, $current_pos) = @_;
+    my ($direction, $boundary, $current_pos, $sequence_seen) = @_;
 
-    return $current_pos + 1
-        if ($direction eq '==>' && $boundary eq 'start')
-        || ($direction eq '<==' && $boundary eq 'end');
+	return $current_pos + 1
+		if ($current_pos != 1 || $sequence_seen)
+		&& (($direction eq '==>' && ($boundary eq 'start' || $boundary eq 'point'))
+		|| ($direction eq '<==' && $boundary eq 'end'));
 
     return $current_pos;
 }
@@ -129,74 +136,133 @@ sub mfannot_boundary_attributes {
     if ($tail =~ /HMM match:\s*([0-9]+-[0-9]+)/i) {
         $attributes{'hmm_match'} = $1;
     }
+	if ($tail =~ m{/group\s*=\s*([^\s;]+)}i) {
+		$attributes{'group'} = $1;
+	}
     $attributes{'host_gene'} = $parsed->{'host_gene'} if $parsed->{'host_gene'};
     $attributes{'host_intron'} = $parsed->{'host_intron'} if $parsed->{'host_intron'};
 
     return \%attributes;
 }
 
+sub detect_modern_mfannot {
+	my ($mfannot_file) = @_;
+	my $versioned_format;
+	my $has_modern_marker = 0;
+
+	open my $input, '<', $mfannot_file or die "$!\n";
+	while (my $line = <$input>) {
+		if (!defined $versioned_format
+			&& $line =~ /^;;\s+(?:Masterfile modified automatically by mfannot\s+)?version\s+v?(\d+)\.(\d+)/i) {
+			$versioned_format = ($1 > 1 || ($1 == 1 && $2 >= 37)) ? 1 : 0;
+		}
+		if ($line =~ /^;+\s+G-\S+\s+(?:<==|==>)\s+(?:start|end);;\s*mfannot:/i) {
+			$has_modern_marker = 1;
+		}
+	}
+	close $input;
+
+	return defined $versioned_format ? $versioned_format : $has_modern_marker;
+}
+
 sub read_mfannot {
     my $current_contig;         # Track the current contig
     my $current_genetic_code;   # Track current genetic code
     my $current_pos=1;          # Track current position
+	my $sequence_seen=0;
     my $writeflag=0;
 	my $previousDirection=undef;
 	my $previousStartEnd=undef;;
 	my $previousIntron=undef;
 	my $previousRnl=undef;
 	my $previousRns=undef;
+	my $previousRnlDirection=undef;
+	my $previousRnsDirection=undef;
 	my $position=0;
-	my $modern_mfannot=0;
+	my $modern_mfannot = detect_modern_mfannot($_[0]);
 
     open(INPUT, "<", "$_[0]") or die ("$!\n");
     # Open Mfannot file for reading
     while (<INPUT>) {
         chomp;
 		#print "reading $_  ++\n";
-		if ($_ =~ /^;;\s+version\s+v?(\d+)\.(\d+)/i) {
-			# MFannot 1.37 introduced boundary lines with annotations appended
-			# immediately after start/end (e.g. "start;; mfannot: ...").
-			$modern_mfannot = ($1 > 1 || ($1 == 1 && $2 >= 37)) ? 1 : 0;
+		if ($_ =~ /^;+\s+G-(?!Sig-)\w/i
+			|| (!$modern_mfannot && $_ =~ /^;+\s+rn[ls]\s+(?:<==|==>)\s+;;/i)) {
+			for my $pending ([$previousIntron, 'group_II_intron', undef],
+			                 [$previousRns, 'rRNA', $previousRnsDirection],
+			                 [$previousRnl, 'rRNA', $previousRnlDirection]) {
+				my ($name, $type, $direction) = @$pending;
+				next unless defined $name;
+				my $ends = $startend_hash{$current_contig}{$name}{$type}{'end'};
+				my $index = defined $ends ? scalar keys %$ends : 0;
+				my $end_coordinate = $type eq 'rRNA' && defined $direction
+					? mfannot_boundary_coordinate($direction, 'end', $current_pos, $sequence_seen)
+					: $current_pos;
+				$startend_hash{$current_contig}{$name}{$type}{'end'}{$index} = $end_coordinate;
+				dual_print2 "Feature $name already defined. Please manually verify in $mfannot_file\n"
+					if $index;
+			}
+			($previousIntron, $previousRns, $previousRnl) = (undef, undef, undef);
+			($previousRnsDirection, $previousRnlDirection) = (undef, undef);
 		}
         if ($_ =~ /^>(.*) gc=(\d+)/) {
             # If a header line, update the current contig and genetic code
             ($current_contig, $current_genetic_code) = ($1, $2);
             $current_pos=1; # Reset the position counter
+			$sequence_seen=0;
 			if (! exists_keys($omniscient,("other","header")) ){
 				push @{$omniscient->{"other"}{"header"}}, "##transl_table=".$current_genetic_code;
 			}
 		}
-        elsif ($_ =~ /^\s*(\d+)\s+([ATCGatcgNn]+)/) {
+        elsif ($_ =~ /^\s*(\d+)\s+([ATCGatcgNn!]+)/) {
 			dual_print2 "DNA sequence line\n";
             # If line is a numbered sequence line
             my ($pos_begin,$seqline) = ($1, $2);   # Sequence position
+            $seqline =~ s/!//g;
             $current_pos = length($seqline) + $pos_begin - 1;
+			$sequence_seen=1;
         }
-		elsif ($modern_mfannot && $_ =~ /^;+\s+G-(\S+)\s+(<==|==>)\s+(start|end)\b(.*)$/) {
+		elsif (($modern_mfannot
+			|| $_ =~ /^;+\s+G-(?:orf[^-\s]*|.*-I\d+-orf[^-\s]+|rnl|rns|RNA|Sig-\S*)\s+/i
+			|| $_ =~ /^;+\s+G-\S+\s+(?:<==|==>)\s+point\b/i)
+			&& $_ =~ /^;+\s+G-(\S+)\s+(<==|==>)\s+(start|end|point)\b(.*)$/) {
 			# Modern online MFannot appends annotations directly to the boundary
 			# token (e.g. "start;; mfannot: ...").  Do not split on whitespace:
 			# that turns the token into "start;;" and drops tRNAs.
 			my ($raw_name, $direction, $boundary, $tail) = ($1, $2, $3, $4);
 			my $parsed = classify_mfannot_feature($raw_name);
+			$parsed->{'type'} = 'mfannot_point'
+				if $boundary eq 'point' && $parsed->{'type'} ne 'mfannot_signal';
 			my $name = $parsed->{'name'};
 			my $type = $parsed->{'type'};
 			my $coordinate = mfannot_boundary_coordinate(
-				$direction, $boundary, $current_pos
+				$direction, $boundary, $current_pos, $sequence_seen
 			);
 
 			my $index = 0;
-			if (defined $startend_hash{$current_contig}{$name}{$type}{$boundary}) {
+			if ($boundary eq 'point') {
+				my $starts = $startend_hash{$current_contig}{$name}{$type}{'start'};
+				$index = defined $starts ? scalar keys %$starts : 0;
+				$startend_hash{$current_contig}{$name}{$type}{'start'}{$index} = $coordinate;
+				$startend_hash{$current_contig}{$name}{$type}{'end'}{$index} = $coordinate;
+			}
+			elsif (defined $startend_hash{$current_contig}{$name}{$type}{$boundary}) {
 				$index = scalar keys %{
 					$startend_hash{$current_contig}{$name}{$type}{$boundary}
 				};
+				$startend_hash{$current_contig}{$name}{$type}{$boundary}{$index}
+					= $coordinate;
 			}
-			$startend_hash{$current_contig}{$name}{$type}{$boundary}{$index}
-				= $coordinate;
+			else {
+				$startend_hash{$current_contig}{$name}{$type}{$boundary}{0}
+					= $coordinate;
+			}
 
 			# MFannot reports descriptive information on either boundary.  Keep
 			# the first non-empty values for the record, indexed by its start.
 			my $attributes = mfannot_boundary_attributes($tail, $parsed);
-			my $meta_index = $boundary eq 'start' ? $index : 0;
+			$attributes->{'mfannot_operator'} = 'point' if $boundary eq 'point';
+			my $meta_index = ($boundary eq 'start' || $boundary eq 'point') ? $index : 0;
 			foreach my $key (keys %{$attributes}) {
 				if (!defined $feature_meta{$current_contig}{$name}{$type}{$meta_index}{$key}) {
 					$feature_meta{$current_contig}{$name}{$type}{$meta_index}{$key}
@@ -204,9 +270,9 @@ sub read_mfannot {
 				}
 			}
 		}
-		elsif ( ($_ =~ /^;+\s+G-(\w.*)/) or ($_ =~ /^;; mfannot:\s+(\/group=.*)/) or ($_ =~ /^;; mfannot:$/) or ( !$modern_mfannot && ( ($_ =~ /^;+\s+(rnl.*)/) or ($_ =~ /^;+\s+(rns.*)/) ) ) ){
+		elsif ( ($_ =~ /^;+\s+G-(\w.*)/) or ($_ =~ /^;; mfannot:\s+(\/group=.*)/) or ($_ =~ /^;; mfannot:$/) or ( !$modern_mfannot && ($_ =~ /^;+\s+(rnl\s+(?:<==|==>)\s+;;.*|rns\s+(?:<==|==>)\s+;;.*)/i) ) ){
 			dual_print2 "Feature line\n";
-			if ( ($_ =~ /^;+\s+G-(\w.*)/) or ($_ =~ /^;+\s+(rnl.*)/) or ($_ =~ /^;+\s+(rns.*)/) ){
+			if ( ($_ =~ /^;+\s+G-(\w.*)/) or ($_ =~ /^;+\s+(rnl\s+(?:<==|==>)\s+;;.*|rns\s+(?:<==|==>)\s+;;.*)/i) ){
 
 				# If line is a feature boundary, save that information
 				my @splitline = split /\s/, $1;
@@ -214,41 +280,6 @@ sub read_mfannot {
 				my $current_direction = $splitline[1];
 				my $current_startend = $splitline[2];
 				my $type = undef;
-
-				if ($previousIntron){
-					$type = "group_II_intron";
-					if (defined $startend_hash{$current_contig}{$previousIntron}{$type}{"end"}{0}) {
-							my $i = keys %{$startend_hash{$current_contig}{$previousIntron}{$type}{"end"}};
-							$startend_hash{$current_contig}{$previousIntron}{$type}{"end"}{$i} = $current_pos;
-							dual_print2 "Feature ". $previousIntron. " already defined. Please manually verify in $mfannot_file\n";
-					}
-					else { 
-						$startend_hash{$current_contig}{$previousIntron}{$type}{"end"}{0} = $current_pos; 
-					}
-					$previousIntron = undef;
-				}
-
-				if ($previousRns){
-					$type = "rRNA";
-					if (defined $startend_hash{$current_contig}{$previousRns}{$type}{"end"}{0}) {
-							my $i = keys %{$startend_hash{$current_contig}{$previousRns}{$type}{"end"}};
-							$startend_hash{$current_contig}{$previousRns}{$type}{"end"}{$i} = $current_pos;
-							dual_print2 "Feature ". $previousRns. " already defined. Please manually verify in $mfannot_file\n";
-					}
-					else { $startend_hash{$current_contig}{$previousRns}{$type}{"end"}{0} = $current_pos; }
-					$previousRns = undef;
-				}
-
-				if ($previousRnl){
-					$type = "rRNA";
-					if (defined $startend_hash{$current_contig}{$previousRnl}{$type}{"end"}{0}) {
-							my $i = keys %{$startend_hash{$current_contig}{$previousRnl}{$type}{"end"}};
-							$startend_hash{$current_contig}{$previousRnl}{$type}{"end"}{$i} = $current_pos;
-							dual_print2 "Feature ". $previousRnl. " already defined. Please manually verify in $mfannot_file\n";
-					}
-					else { $startend_hash{$current_contig}{$previousRnl}{$type}{"end"}{0} = $current_pos; }
-					$previousRnl = undef;
-				}
 
 				# --- NOT PREVIOUSLY DEFINED ---
 
@@ -259,42 +290,48 @@ sub read_mfannot {
 						if ($previousRnl){
 							if (defined $startend_hash{$current_contig}{$previousRnl}{"rRNA"}{"end"}{0}) {
 									my $i = keys %{$startend_hash{$current_contig}{$previousRnl}{"rRNA"}{"end"}};
-									$startend_hash{$current_contig}{$previousRnl}{"rRNA"}{"end"}{$i} = $current_pos;
+									$startend_hash{$current_contig}{$previousRnl}{"rRNA"}{"end"}{$i} = mfannot_boundary_coordinate($previousRnlDirection, 'end', $current_pos, $sequence_seen);
 									dual_print2 "Feature ". $previousRnl. " already defined. Please manually verify in $mfannot_file\n";
 							}
-							else { $startend_hash{$current_contig}{$previousRnl}{"rRNA"}{"end"}{0} = $current_pos; }
+								else { $startend_hash{$current_contig}{$previousRnl}{"rRNA"}{"end"}{0} = mfannot_boundary_coordinate($previousRnlDirection, 'end', $current_pos, $sequence_seen); }
 							$previousRnl = undef;
+							$previousRnlDirection = undef;
 							next;
 						}
 
+						my $start_coordinate = mfannot_boundary_coordinate($current_direction, 'start', $current_pos, $sequence_seen);
 						if (defined $startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{0} ) {
 								my $i = keys %{$startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}};
-								$startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{$i} = $current_pos + 1;
+								$startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{$i} = $start_coordinate;
 								dual_print2 "Feature ". $current_name. " already defined. Please manually verify in $mfannot_file\n";
 						}
-						else { $startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{0} = $current_pos + 1;}
+						else { $startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{0} = $start_coordinate; }
 						$previousRnl=$current_name;
+						$previousRnlDirection=$current_direction;
 					}
 
 					if( $current_name eq "rns"){
 						if ($previousRns){
 							if (defined $startend_hash{$current_contig}{$previousRns}{"rRNA"}{"end"}{0}) {
 									my $i = keys %{$startend_hash{$current_contig}{$previousRns}{"rRNA"}{"end"}};
-									$startend_hash{$current_contig}{$previousRns}{"rRNA"}{"end"}{$i} = $current_pos;
+									$startend_hash{$current_contig}{$previousRns}{"rRNA"}{"end"}{$i} = mfannot_boundary_coordinate($previousRnsDirection, 'end', $current_pos, $sequence_seen);
 									dual_print2 "Feature ". $previousRns. " already defined. Please manually verify in $mfannot_file\n";
 							}
-							else { $startend_hash{$current_contig}{$previousRns}{"rRNA"}{"end"}{0} = $current_pos; }
+								else { $startend_hash{$current_contig}{$previousRns}{"rRNA"}{"end"}{0} = mfannot_boundary_coordinate($previousRnsDirection, 'end', $current_pos, $sequence_seen); }
 							$previousRns = undef;
+							$previousRnsDirection = undef;
 							next;
 						}
 
+						my $start_coordinate = mfannot_boundary_coordinate($current_direction, 'start', $current_pos, $sequence_seen);
 						if (defined $startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{0} ) {
 								my $i = keys %{$startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}};
-								$startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{$i} = $current_pos + 1;
+								$startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{$i} = $start_coordinate;
 								dual_print2 "Feature ". $current_name. " already defined. Please manually verify in $mfannot_file\n";
 						}
-						else { $startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{0} = $current_pos + 1;}
+						else { $startend_hash{$current_contig}{$current_name}{"rRNA"}{"start"}{0} = $start_coordinate; }
 						$previousRns=$current_name;
+						$previousRnsDirection=$current_direction;
 					}
 
 				}
@@ -353,7 +390,9 @@ sub read_mfannot {
 
 					}
 					elsif ($current_direction eq "==>" && $current_startend eq "start") {
-						my $value = ($current_pos == 1) ? $current_pos : $current_pos + 1;
+						my $value = mfannot_boundary_coordinate(
+							$current_direction, $current_startend, $current_pos, $sequence_seen
+						);
 						if (defined $startend_hash{$current_contig}{$current_name}{$type}{"start"}{0}) {
 
 							if ($previousDirection eq $current_direction and $previousStartEnd eq $current_startend){
@@ -368,7 +407,9 @@ sub read_mfannot {
 						else { $startend_hash{$current_contig}{$current_name}{$type}{"start"}{0} = $value; }
 					}
 					elsif ($current_direction eq "<==" && $current_startend eq "end") {
-						my $value = ($current_pos == 1) ? $current_pos  : $current_pos + 1;
+						my $value = mfannot_boundary_coordinate(
+							$current_direction, $current_startend, $current_pos, $sequence_seen
+						);
 						if (defined $startend_hash{$current_contig}{$current_name}{$type}{"end"}{0}) {
 
 							if ($previousDirection eq $current_direction and $previousStartEnd eq $current_startend){
@@ -474,6 +515,37 @@ sub handle_records {
 							$end = $tmpstart;
 					}
 
+					if ($type eq 'mfannot_signal' || $type eq 'mfannot_point' || $type eq 'mfannot_rna') {
+						my $feature_type = $type eq 'mfannot_rna' ? 'RNA' : 'region';
+						my $id = $feature_type.'_'.$name;
+						if (! exists_keys($hashID, ($id))) {
+							$hashID->{$id}++;
+						}
+						else {
+							$id = $id."_".$hashID->{$id};
+							$hashID->{$id}++;
+						}
+						my %tags = (
+							'ID' => $id,
+							'Name' => $name,
+							'locus_tag' => $name,
+							'mfannot_feature_type' => $type eq 'mfannot_signal' ? 'signal'
+								: $type eq 'mfannot_point' ? 'point' : 'RNA',
+						);
+						if (exists $feature_meta{$contig}{$name}{$type}{$nb}) {
+							foreach my $key (keys %{$feature_meta{$contig}{$name}{$type}{$nb}}) {
+								$tags{$key} = $feature_meta{$contig}{$name}{$type}{$nb}{$key};
+							}
+						}
+						my $feature = AGAT::SeqFeatureLite->new(
+							-seq_id => $contig, -source_tag => 'AGAT', -primary_tag => $feature_type,
+							-start => $start, -end => $end, -phase => '.', -strand => $featuredir,
+							-tag => \%tags
+						);
+						$omniscient->{'level1'}{$feature_type}{lc($id)} = $feature;
+						next;
+					}
+
 					# Model protein-coding MFannot ORFs with standard GFF3/SOFA
 					# records rather than the non-standard "orf" feature type.
 					if ($type eq 'mfannot_orf') {
@@ -573,6 +645,8 @@ agat_convert_mfannot2gff.pl
 
 Conversion utility for MFannot "masterfile" annotation produced by the MFannot
 pipeline (http://megasun.bch.umontreal.ca/RNAweasel/). Reports GFF3 format.
+Standalone and intron-encoded ORFs are represented as gene, mRNA and CDS
+features; intron-encoded ORFs retain their host gene and intron annotations.
 
 =head1 SYNOPSIS
 
