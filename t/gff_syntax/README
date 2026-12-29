@@ -68,5 +68,5 @@ feature = 1 line
 record = bench of features linked together to describe a genomic element (i.e gene feature + mRNA feature + exon feature + CDS feature + UTR feature)
 
 # ------------ extra check ------------
-stop_start_an_exon => when converting into GFF the stop codon has to be included within the CDS. A new CDS chunck must be created.
-stop_split_over_two_exons => when converting into GFF the stop codon has to be included within the CDS. one CDS has to be extended and a new CDS chunck must be created.
+stop_start_an_exon => when converting into GFF the stop codon has to be included within the CDS. A new CDS chunk must be created.
+stop_split_over_two_exons => when converting into GFF the stop codon has to be included within the CDS. one CDS has to be extended and a new CDS chunk must be created.
