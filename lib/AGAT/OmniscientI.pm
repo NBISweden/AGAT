@@ -337,7 +337,7 @@ sub slurp_gff3_file_JD {
 		my $omniscient_clean = \%omniscient_original;
 
 		#	+-----------------------------------------+
-		#	|    PARALLEL parsing with CHUNCKS	      |
+		#	|    PARALLEL parsing with CHUNKS	      |
 		#	+-----------------------------------------+
 		if ($CONFIG->{cpu} > 0){
 			
@@ -355,7 +355,7 @@ sub slurp_gff3_file_JD {
 			}
 			my $plural = $max_procs > 1 ? "s" : ""; # singular/plural for print
 			my $plural2 = $nb_files > 1 ? "s" : ""; # singular/plural for print
-			dual_print ({ 'string' => file_text_line({ string => "Start of in-depth analysis (file by chunck $max_procs CPU$plural - $nb_files chunck$plural2)", char => "-", prefix => "\n" }) });
+			dual_print ({ 'string' => file_text_line({ string => "Start of in-depth analysis (file by chunk $max_procs CPU$plural - $nb_files chunk$plural2)", char => "-", prefix => "\n" }) });
 
 			# === Set progress bar (parsing) ===
 			my $progress_file = File::Spec->catfile($AGAT_TMP, "progress.txt");
@@ -542,7 +542,7 @@ sub slurp_gff3_file_JD {
 										});
 			}
 
-			my $nb_chunck_processed = 0;
+			my $nb_chunk_processed = 0;
 			for my $pid (keys %pid_to_file) {
 
 				my $file = $pid_to_file{$pid};
@@ -557,9 +557,9 @@ sub slurp_gff3_file_JD {
 				merge_omniscients(\%omniscient_original, $data);
 				dual_print ({ 'string' => sizedPrint("------ End merge_omniscients (done in ".(time() - $previous_time)." second) ------",80, "\n\n\n"), 'debug_only' => 1 });
 				unlink $file;
-				$nb_chunck_processed ++;
+				$nb_chunk_processed ++;
 				if ($progress_bar and $nb_files > 1) {
-					$merge_progress_bar->update($nb_chunck_processed);
+					$merge_progress_bar->update($nb_chunk_processed);
 				}
 			}
 			
@@ -571,7 +571,7 @@ sub slurp_gff3_file_JD {
 		}
 		
 		#	+-----------------------------------------+
-		#	|    Old fashion parsing NO CHUNCK 	      |
+		#	|    Old fashion parsing NO CHUNK 	      |
 		#	+-----------------------------------------+
 		else {
 			dual_print ({ 'string' => file_text_line({ string => "Start of in-depth analysis (whole file with 1 cpu)", char => "-", prefix => "" }) });
@@ -3774,7 +3774,7 @@ sub get_general_info{
 			}
 		}
 
-		# in case of parallelization, we need to chunck file by sequence
+		# in case of parallelization, we need to chunk file by sequence
 		if ($CONFIG->{cpu} > 0){
 			if ($id) {
 				my $target = $chunk_for_seq{$id};

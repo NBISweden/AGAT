@@ -906,10 +906,10 @@ sub check_gene_overlap_gffAlign{
 
                           my $end = $feature2->end < $feature1->end ? $feature2->end :  $feature1->end;
 
-                             my $chunck_abs_overlap += get_absolute_match($feature2, $start, $end);
-                             $w_abs_overlap += $chunck_abs_overlap;
-                             #print "chunck_abs_overlap = $chunck_abs_overlap\n";
-                             #print "chunck_overlap= ".($end - $start + 1)."\n";
+                             my $chunk_abs_overlap += get_absolute_match($feature2, $start, $end);
+                             $w_abs_overlap += $chunk_abs_overlap;
+                             #print "chunk_abs_overlap = $chunk_abs_overlap\n";
+                             #print "chunk_overlap= ".($end - $start + 1)."\n";
                              $w_overlap += ($end - $start + 1);
 
                         }
@@ -955,10 +955,10 @@ sub check_gene_overlap_gffAlign{
 
                         my $end = $feature2->end < $feature1->end ? $feature2->end :  $feature1->end;
 
-                           my $chunck_abs_overlap += get_absolute_match($feature2, $start, $end);
-                           $abs_overlap += $chunck_abs_overlap;
-                           #print "chunck_abs_overlap = $chunck_abs_overlap\n";
-                           #print "chunck_overlap= ".($end - $start + 1)."\n";
+                           my $chunk_abs_overlap += get_absolute_match($feature2, $start, $end);
+                           $abs_overlap += $chunk_abs_overlap;
+                           #print "chunk_abs_overlap = $chunk_abs_overlap\n";
+                           #print "chunk_overlap= ".($end - $start + 1)."\n";
                            $overlap += ($end - $start + 1);
 
                       }

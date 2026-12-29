@@ -657,7 +657,7 @@ sub get_left_extremity{
     else{$info.=clean_tag("5'extra=").$opt_upstreamRegion."nt";}
   }
 
-  # extract the chunck
+  # extract the chunk
   my $sequence = "";
   if ($new_start > $start){ # Deal with neagtive value for $opt_upstreamRegion, $opt_downRegion (e.g when trying to extract the start and stop codons from a CDS or splice sites of intron feature)
     $sequence = get_sequence($db, $seq_id, $start, $new_start-1);
@@ -690,7 +690,7 @@ sub get_right_extremity{
     else{$info.=clean_tag("3'extra=").$opt_downRegion."nt";}
   }
 
-  # extract the chunck
+  # extract the chunk
   my $sequence = "";
   if ($new_end < $end){ # Deal with neagtive value for $opt_upstreamRegion, $opt_downRegion (e.g when trying to extract the start and stop codons from a CDS or splice sites of intron feature)
     $sequence = get_sequence($db, $seq_id, $new_end+1, $end);
@@ -841,7 +841,7 @@ type is defined within the 3rd column in the gff file.
 The result is written to the specified output file, or to STDOUT.
 
 Features spanning several locations (e.g. UTR, CDS), are extracted chunk by chunk
-and merged to create the biological feature. If you wish to extract each chunck independently,
+and merged to create the biological feature. If you wish to extract each chunk independently,
 please refer to the --split parameter. To see the list of features that may span over several locations
 within AGAT run: agat levels --expose
 and then look at section called spread in the feature_levels.yaml file.
@@ -941,7 +941,7 @@ Input fasta file.
 
 This option allows dealing with feature that may span over several locations
 like cds or exon, in order to extract the full sequence from the start extremity
-of the first chunck to the end extremity of the last chunk.
+of the first chunk to the end extremity of the last chunk.
 The use of that option with '--type exon' will extract the pre-mRNA sequence (i.e with introns).
 Use of that option on cds will give the pre-mRNA without the untraslated regions (UTRs).
 (To extract an mRNA as it is defined biologicaly you need to use the
@@ -1020,9 +1020,9 @@ extract the sequences from plus strand from left to right.
 
 By default, all features that span several locations
 (e.g. cds and utr can span over several exons) are merge together to shape
-the biological feature (e.g. several cds chuncks are merged to create the CDS
+the biological feature (e.g. several cds chunks are merged to create the CDS
  in its whole).
-If you wish to extract all the chuncks independently activate this option.
+If you wish to extract all the chunks independently activate this option.
 
 =item B<-t> or B<--type> <feature_type>
 
